@@ -1,0 +1,250 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id                String   @id @default(cuid())
+  clerkId           String   @unique
+  email             String   @unique
+  username          String   @unique
+  profilePicture    String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  lastLogin         DateTime?
+  deletedAt         DateTime?
+  isActive          Boolean  @default(true)
+  sessions          UserSession[]
+  requests          UserRequest[]
+  languages         UserLanguage[]
+  phraseProgress    UserPhraseProgress[]
+  courses           Course[]
+  generatedPhrases  GeneratedPhrase[]
+  auditLogs         AuditLog[]
+  reminders         Reminder[]
+  flights           Flight[]
+  gameResults       GameResult[]
+  aiGenerationLogs  AiGenerationLog[]
+  chatHistory       ChatHistory[]
+  subscriptions     Subscription[]
+
+  @@index([clerkId])
+  @@index([email])
+  @@index([username])
+}
+
+model UserSession {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id])
+  sessionToken    String   @unique
+  startedAt       DateTime @default(now())
+  endedAt         DateTime?
+  deviceInfo      String?
+  platform        String?
+  sessionDuration Int?     @default(0)
+  ipAddress       String?
+  userAgent       String?
+
+  @@index([userId])
+  @@index([sessionToken])
+}
+
+model UserRequest {
+  id               String   @id @default(cuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id])
+  requestText      String
+  context          String?
+  generatedAt      DateTime @default(now())
+  generatedPhrases GeneratedPhrase[]
+  aiGenerationLogs AiGenerationLog[]
+
+  @@index([userId])
+}
+
+model GeneratedPhrase {
+  id                    String   @id @default(cuid())
+  requestId             String
+  request               UserRequest      @relation(fields: [requestId], references: [id])
+  languageCode          String
+  phraseText            String
+  translatedText        String
+  phoneticTranscription String?
+  audioUrl              String?
+  imageUrl              String?
+  context               String?
+  topicLabel            String?
+  generatedAt           DateTime @default(now())
+  userId                String?
+  user                  User?            @relation(fields: [userId], references: [id])
+  userPhraseProgress    UserPhraseProgress[]
+  coursePhrases         CoursePhrase[]
+  gameResults           GameResult[]
+
+  @@index([requestId])
+  @@index([userId])
+  @@index([languageCode])
+}
+
+model UserLanguage {
+  userId       String
+  languageCode String
+  user         User     @relation(fields: [userId], references: [id])
+  language     Language @relation(fields: [languageCode], references: [languageCode])
+  proficiencyLevel String?
+  isCurrent    Boolean @default(false)
+
+  @@id([userId, languageCode])
+  @@index([userId])
+  @@index([languageCode])
+}
+
+model UserPhraseProgress {
+  userId          String
+  phraseId        String
+  user            User            @relation(fields: [userId], references: [id])
+  phrase          GeneratedPhrase @relation(fields: [phraseId], references: [id])
+  practiced       Boolean         @default(false)
+  correct         Boolean?
+  lastPracticedAt DateTime        @default(now())
+  practiceCount   Int             @default(0)
+
+  @@id([userId, phraseId])
+  @@index([userId])
+  @@index([phraseId])
+}
+
+model Course {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  title       String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  phrases     CoursePhrase[]
+  status      String   @default("PENDING")
+
+  @@index([userId])
+}
+
+model CoursePhrase {
+  courseId String
+  phraseId String
+  course   Course          @relation(fields: [courseId], references: [id])
+  phrase   GeneratedPhrase @relation(fields: [phraseId], references: [id])
+  order    Int
+
+  @@id([courseId, phraseId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  action     String
+  entityType String
+  entityId   String
+  oldValues  Json?
+  newValues  Json?
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([entityType])
+}
+
+model Subscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  planId    String
+  status    String
+  startsAt  DateTime
+  endsAt    DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model Reminder {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  type        String
+  scheduledAt DateTime
+  content     String
+  isSent      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Flight {
+  id                    String   @id @default(cuid())
+  userId                String
+  user                  User     @relation(fields: [userId], references: [id])
+  destinationLanguageCode String
+  departureDate         DateTime
+  returnDate            DateTime?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model GameResult {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  phraseId  String
+  phrase    GeneratedPhrase @relation(fields: [phraseId], references: [id])
+  score     Int
+  timeTaken Int
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([phraseId])
+}
+
+model AiGenerationLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id])
+  requestId String
+  request   UserRequest @relation(fields: [requestId], references: [id])
+  inputText String
+  outputText String
+  tokensUsed Int
+  modelUsed  String
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([requestId])
+}
+
+model ChatHistory {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  message   String
+  isUser    Boolean
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Language {
+  languageCode String @id
+  name         String
+  nativeName   String
+  flagEmoji    String?
+  userLanguages UserLanguage[]
+}

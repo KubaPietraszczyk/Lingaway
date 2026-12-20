@@ -1,0 +1,100 @@
+// Shared utilities for Lingaway language-learning games
+
+export interface GamePhrase {
+  phrase_id: string;
+  phrase_text: string;
+  translated_text: string;
+  phonetic_transcription?: string | null;
+  language_code?: string | null;
+  audio_url?: string | null;
+  image_url?: string | null;
+  context?: string | null;
+  topic_label?: string | null;
+  practiced?: boolean;
+  correct?: boolean;
+  last_practiced_at?: string | null;
+}
+
+export function shuffleArray<T>(items: readonly T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = tmp;
+  }
+  return copy;
+}
+
+/**
+ * Orders phrases for a practice session: unmastered phrases first (shuffled),
+ * followed by already mastered phrases (shuffled) so every session feels fresh
+ * while prioritizing items that still need practice.
+ */
+export function orderPhrasesForSession(phrases: readonly GamePhrase[]): GamePhrase[] {
+  const unmastered = phrases.filter((p) => !(p.practiced && p.correct));
+  const mastered = phrases.filter((p) => Boolean(p.practiced && p.correct));
+  return [...shuffleArray(unmastered), ...shuffleArray(mastered)];
+}
+
+export function stripDiacritics(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/ł/g, "l")
+    .replace(/Ł/g, "L")
+    .replace(/ß/g, "ss");
+}
+
+export function normalizeForCompare(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[.,!?;:"'()¿¡«»„”\-–—…]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export interface AnswerComparison {
+  isCorrect: boolean;
+  exactMatch: boolean;
+  accentOnlyDiff: boolean;
+}
+
+/**
+ * Compares user input against expected answer.
+ * Accepts diacritic-stripped matches (e.g. "cafe" == "café") while flagging
+ * `accentOnlyDiff` so the UI can show a helpful spelling tip.
+ */
+export function compareAnswer(input: string, expected: string): AnswerComparison {
+  const normInput = normalizeForCompare(input);
+  const normExpected = normalizeForCompare(expected);
+
+  if (!normInput || !normExpected) {
+    return { isCorrect: false, exactMatch: false, accentOnlyDiff: false };
+  }
+
+  if (normInput === normExpected) {
+    return { isCorrect: true, exactMatch: true, accentOnlyDiff: false };
+  }
+
+  if (stripDiacritics(normInput) === stripDiacritics(normExpected)) {
+    return { isCorrect: true, exactMatch: false, accentOnlyDiff: true };
+  }
+
+  return { isCorrect: false, exactMatch: false, accentOnlyDiff: false };
+}
+
+export async function recordPhrasePractice(
+  phraseId: string,
+  correct: boolean
+): Promise<void> {
+  try {
+    await fetch(`/api/phrases/${phraseId}/practice`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ correct }),
+    });
+  } catch (err) {
+    console.error("Error saving phrase practice:", err);
+  }
+}

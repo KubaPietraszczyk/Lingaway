@@ -1,0 +1,295 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+
+  /* Raw M3 Tonal Values (Seed: #006B5E emerald-teal) */
+  --md-light-primary: #006b5e;
+  --md-dark-primary: #7ad7c5;
+  --md-light-on-primary: #ffffff;
+  --md-dark-on-primary: #003730;
+  --md-light-primary-container: #97f3e0;
+  --md-dark-primary-container: #005046;
+  --md-light-on-primary-container: #00201b;
+  --md-dark-on-primary-container: #97f3e0;
+
+  --md-light-secondary: #4a635e;
+  --md-dark-secondary: #b1ccc5;
+  --md-light-on-secondary: #ffffff;
+  --md-dark-on-secondary: #1c3530;
+  --md-light-secondary-container: #cde8e1;
+  --md-dark-secondary-container: #334b46;
+  --md-light-on-secondary-container: #06201b;
+  --md-dark-on-secondary-container: #cde8e1;
+
+  --md-light-tertiary: #446179;
+  --md-dark-tertiary: #acc9e5;
+  --md-light-on-tertiary: #ffffff;
+  --md-dark-on-tertiary: #133349;
+  --md-light-tertiary-container: #cbe6ff;
+  --md-dark-tertiary-container: #2c4a60;
+  --md-light-on-tertiary-container: #001e30;
+  --md-dark-on-tertiary-container: #cbe6ff;
+
+  --md-light-error: #ba1a1a;
+  --md-dark-error: #ffb4ab;
+  --md-light-on-error: #ffffff;
+  --md-dark-on-error: #690005;
+  --md-light-error-container: #ffdad6;
+  --md-dark-error-container: #93000a;
+  --md-light-on-error-container: #410002;
+  --md-dark-on-error-container: #ffdad6;
+
+  --md-light-surface: #f5fbf8;
+  --md-dark-surface: #0e1513;
+  --md-light-on-surface: #171d1b;
+  --md-dark-on-surface: #dee4e0;
+  --md-light-on-surface-variant: #3f4946;
+  --md-dark-on-surface-variant: #bfc9c5;
+
+  --md-light-surface-container-lowest: #ffffff;
+  --md-dark-surface-container-lowest: #090f0e;
+  --md-light-surface-container-low: #eff5f2;
+  --md-dark-surface-container-low: #161d1b;
+  --md-light-surface-container: #e9efea;
+  --md-dark-surface-container: #1a211f;
+  --md-light-surface-container-high: #e3eae6;
+  --md-dark-surface-container-high: #252b29;
+  --md-light-surface-container-highest: #dee4e0;
+  --md-dark-surface-container-highest: #2f3634;
+
+  --md-light-outline: #6f7976;
+  --md-dark-outline: #89938f;
+  --md-light-outline-variant: #bfc9c5;
+  --md-dark-outline-variant: #3f4946;
+
+  /* Default resolved tokens (fallback for browsers without light-dark()) */
+  --md-sys-color-primary: var(--md-light-primary);
+  --md-sys-color-on-primary: var(--md-light-on-primary);
+  --md-sys-color-primary-container: var(--md-light-primary-container);
+  --md-sys-color-on-primary-container: var(--md-light-on-primary-container);
+
+  --md-sys-color-secondary: var(--md-light-secondary);
+  --md-sys-color-on-secondary: var(--md-light-on-secondary);
+  --md-sys-color-secondary-container: var(--md-light-secondary-container);
+  --md-sys-color-on-secondary-container: var(--md-light-on-secondary-container);
+
+  --md-sys-color-tertiary: var(--md-light-tertiary);
+  --md-sys-color-on-tertiary: var(--md-light-on-tertiary);
+  --md-sys-color-tertiary-container: var(--md-light-tertiary-container);
+  --md-sys-color-on-tertiary-container: var(--md-light-on-tertiary-container);
+
+  --md-sys-color-error: var(--md-light-error);
+  --md-sys-color-on-error: var(--md-light-on-error);
+  --md-sys-color-error-container: var(--md-light-error-container);
+  --md-sys-color-on-error-container: var(--md-light-on-error-container);
+
+  --md-sys-color-surface: var(--md-light-surface);
+  --md-sys-color-on-surface: var(--md-light-on-surface);
+  --md-sys-color-on-surface-variant: var(--md-light-on-surface-variant);
+
+  --md-sys-color-surface-container-lowest: var(--md-light-surface-container-lowest);
+  --md-sys-color-surface-container-low: var(--md-light-surface-container-low);
+  --md-sys-color-surface-container: var(--md-light-surface-container);
+  --md-sys-color-surface-container-high: var(--md-light-surface-container-high);
+  --md-sys-color-surface-container-highest: var(--md-light-surface-container-highest);
+
+  --md-sys-color-outline: var(--md-light-outline);
+  --md-sys-color-outline-variant: var(--md-light-outline-variant);
+
+  /* Shape tokens */
+  --md-sys-shape-corner-xs: 4px;
+  --md-sys-shape-corner-sm: 8px;
+  --md-sys-shape-corner-md: 12px;
+  --md-sys-shape-corner-lg: 16px;
+  --md-sys-shape-corner-xl: 28px;
+  --md-sys-shape-corner-full: 9999px;
+
+  @media (prefers-color-scheme: dark) {
+    --md-sys-color-primary: var(--md-dark-primary);
+    --md-sys-color-on-primary: var(--md-dark-on-primary);
+    --md-sys-color-primary-container: var(--md-dark-primary-container);
+    --md-sys-color-on-primary-container: var(--md-dark-on-primary-container);
+
+    --md-sys-color-secondary: var(--md-dark-secondary);
+    --md-sys-color-on-secondary: var(--md-dark-on-secondary);
+    --md-sys-color-secondary-container: var(--md-dark-secondary-container);
+    --md-sys-color-on-secondary-container: var(--md-dark-on-secondary-container);
+
+    --md-sys-color-tertiary: var(--md-dark-tertiary);
+    --md-sys-color-on-tertiary: var(--md-dark-on-tertiary);
+    --md-sys-color-tertiary-container: var(--md-dark-tertiary-container);
+    --md-sys-color-on-tertiary-container: var(--md-dark-on-tertiary-container);
+
+    --md-sys-color-error: var(--md-dark-error);
+    --md-sys-color-on-error: var(--md-dark-on-error);
+    --md-sys-color-error-container: var(--md-dark-error-container);
+    --md-sys-color-on-error-container: var(--md-dark-on-error-container);
+
+    --md-sys-color-surface: var(--md-dark-surface);
+    --md-sys-color-on-surface: var(--md-dark-on-surface);
+    --md-sys-color-on-surface-variant: var(--md-dark-on-surface-variant);
+
+    --md-sys-color-surface-container-lowest: var(--md-dark-surface-container-lowest);
+    --md-sys-color-surface-container-low: var(--md-dark-surface-container-low);
+    --md-sys-color-surface-container: var(--md-dark-surface-container);
+    --md-sys-color-surface-container-high: var(--md-dark-surface-container-high);
+    --md-sys-color-surface-container-highest: var(--md-dark-surface-container-highest);
+
+    --md-sys-color-outline: var(--md-dark-outline);
+    --md-sys-color-outline-variant: var(--md-dark-outline-variant);
+  }
+
+  @supports (color: light-dark(white, black)) {
+    --md-sys-color-primary: light-dark(var(--md-light-primary), var(--md-dark-primary));
+    --md-sys-color-on-primary: light-dark(var(--md-light-on-primary), var(--md-dark-on-primary));
+    --md-sys-color-primary-container: light-dark(var(--md-light-primary-container), var(--md-dark-primary-container));
+    --md-sys-color-on-primary-container: light-dark(var(--md-light-on-primary-container), var(--md-dark-on-primary-container));
+
+    --md-sys-color-secondary: light-dark(var(--md-light-secondary), var(--md-dark-secondary));
+    --md-sys-color-on-secondary: light-dark(var(--md-light-on-secondary), var(--md-dark-on-secondary));
+    --md-sys-color-secondary-container: light-dark(var(--md-light-secondary-container), var(--md-dark-secondary-container));
+    --md-sys-color-on-secondary-container: light-dark(var(--md-light-on-secondary-container), var(--md-dark-on-secondary-container));
+
+    --md-sys-color-tertiary: light-dark(var(--md-light-tertiary), var(--md-dark-tertiary));
+    --md-sys-color-on-tertiary: light-dark(var(--md-light-on-tertiary), var(--md-dark-on-tertiary));
+    --md-sys-color-tertiary-container: light-dark(var(--md-light-tertiary-container), var(--md-dark-tertiary-container));
+    --md-sys-color-on-tertiary-container: light-dark(var(--md-light-on-tertiary-container), var(--md-dark-on-tertiary-container));
+
+    --md-sys-color-error: light-dark(var(--md-light-error), var(--md-dark-error));
+    --md-sys-color-on-error: light-dark(var(--md-light-on-error), var(--md-dark-on-error));
+    --md-sys-color-error-container: light-dark(var(--md-light-error-container), var(--md-dark-error-container));
+    --md-sys-color-on-error-container: light-dark(var(--md-light-on-error-container), var(--md-dark-on-error-container));
+
+    --md-sys-color-surface: light-dark(var(--md-light-surface), var(--md-dark-surface));
+    --md-sys-color-on-surface: light-dark(var(--md-light-on-surface), var(--md-dark-on-surface));
+    --md-sys-color-on-surface-variant: light-dark(var(--md-light-on-surface-variant), var(--md-dark-on-surface-variant));
+
+    --md-sys-color-surface-container-lowest: light-dark(var(--md-light-surface-container-lowest), var(--md-dark-surface-container-lowest));
+    --md-sys-color-surface-container-low: light-dark(var(--md-light-surface-container-low), var(--md-dark-surface-container-low));
+    --md-sys-color-surface-container: light-dark(var(--md-light-surface-container), var(--md-dark-surface-container));
+    --md-sys-color-surface-container-high: light-dark(var(--md-light-surface-container-high), var(--md-dark-surface-container-high));
+    --md-sys-color-surface-container-highest: light-dark(var(--md-light-surface-container-highest), var(--md-dark-surface-container-highest));
+
+    --md-sys-color-outline: light-dark(var(--md-light-outline), var(--md-dark-outline));
+    --md-sys-color-outline-variant: light-dark(var(--md-light-outline-variant), var(--md-dark-outline-variant));
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+}
+
+@theme inline {
+  --font-sans: var(--font-poppins), "Poppins", sans-serif;
+  --font-poppins: "Poppins", sans-serif;
+
+  --color-primary: var(--md-sys-color-primary);
+  --color-on-primary: var(--md-sys-color-on-primary);
+  --color-primary-container: var(--md-sys-color-primary-container);
+  --color-on-primary-container: var(--md-sys-color-on-primary-container);
+
+  --color-secondary: var(--md-sys-color-secondary);
+  --color-on-secondary: var(--md-sys-color-on-secondary);
+  --color-secondary-container: var(--md-sys-color-secondary-container);
+  --color-on-secondary-container: var(--md-sys-color-on-secondary-container);
+
+  --color-tertiary: var(--md-sys-color-tertiary);
+  --color-on-tertiary: var(--md-sys-color-on-tertiary);
+  --color-tertiary-container: var(--md-sys-color-tertiary-container);
+  --color-on-tertiary-container: var(--md-sys-color-on-tertiary-container);
+
+  --color-error: var(--md-sys-color-error);
+  --color-on-error: var(--md-sys-color-on-error);
+  --color-error-container: var(--md-sys-color-error-container);
+  --color-on-error-container: var(--md-sys-color-on-error-container);
+
+  --color-surface: var(--md-sys-color-surface);
+  --color-on-surface: var(--md-sys-color-on-surface);
+  --color-on-surface-variant: var(--md-sys-color-on-surface-variant);
+
+  --color-surface-container-lowest: var(--md-sys-color-surface-container-lowest);
+  --color-surface-container-low: var(--md-sys-color-surface-container-low);
+  --color-surface-container: var(--md-sys-color-surface-container);
+  --color-surface-container-high: var(--md-sys-color-surface-container-high);
+  --color-surface-container-highest: var(--md-sys-color-surface-container-highest);
+
+  --color-outline: var(--md-sys-color-outline);
+  --color-outline-variant: var(--md-sys-color-outline-variant);
+}
+
+html {
+  accent-color: var(--md-sys-color-primary);
+  background-color: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+}
+
+body {
+  background-color: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+  min-height: 100dvh;
+}
+
+/* Accessible keyboard focus rings */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+/* M3 State Layer helper */
+:where(.m3-state-layer) {
+  position: relative;
+  overflow: hidden;
+}
+
+.m3-state-layer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: currentColor;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease-out;
+}
+
+.m3-state-layer:hover::after {
+  opacity: 0.08;
+}
+
+.m3-state-layer:focus-visible::after {
+  opacity: 0.1;
+}
+
+.m3-state-layer:active::after {
+  opacity: 0.12;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m3-state-layer::after,
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Native <dialog> backdrop */
+dialog.m3-dialog::backdrop {
+  background-color: rgb(0 0 0 / 0.45);
+  backdrop-filter: blur(2px);
+}
+
+/* Hides scrollbars for webkit-based browsers and Firefox */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
