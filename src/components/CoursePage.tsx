@@ -51,6 +51,7 @@ interface CourseData {
   id: string;
   title: string;
   description?: string;
+  bannerUrl?: string | null;
   phrases: Phrase[];
   progress: number;
 }
@@ -264,6 +265,7 @@ const CoursePage: React.FC<CoursePageProps> = ({
         id: data.course.id,
         title: data.course.title,
         description: data.course.description,
+        bannerUrl: data.course.bannerUrl ?? null,
         phrases: data.phrases,
         progress: data.course.progress,
       });
@@ -503,8 +505,22 @@ const CoursePage: React.FC<CoursePageProps> = ({
       ) : (
         <div className="flex flex-col gap-8">
           {/* Course Overview Card */}
-          <section className="rounded-3xl bg-surface-container-low border border-outline-variant/40 p-5 sm:p-6 flex flex-col gap-5">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+          <section className="relative overflow-hidden rounded-3xl bg-surface-container-low border border-outline-variant/40 p-5 sm:p-6 flex flex-col gap-5">
+            {courseData?.bannerUrl && (
+              <>
+                <img
+                  src={courseData.bannerUrl}
+                  alt=""
+                  aria-hidden="true"
+                  className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none opacity-55 dark:opacity-40"
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-gradient-to-r from-surface-container-low/95 via-surface-container-low/80 to-surface-container-low/25 pointer-events-none"
+                />
+              </>
+            )}
+            <div className="relative z-10 flex flex-col sm:flex-row sm:items-center gap-4">
               <div className="w-14 h-14 rounded-2xl bg-surface-container-lowest flex items-center justify-center shrink-0">
                 <div className="w-10 h-10 rounded-full overflow-hidden flex items-center justify-center">
                   <CircleFlag
@@ -554,7 +570,7 @@ const CoursePage: React.FC<CoursePageProps> = ({
             </div>
 
             {courseId && (
-              <div className="pt-4 border-t border-outline-variant/30 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="relative z-10 pt-4 border-t border-outline-variant/30 flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <M3Button
                     variant="filled"

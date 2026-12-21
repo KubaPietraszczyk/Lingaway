@@ -45,8 +45,8 @@ const ChatPage: React.FC = () => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(true);
   const [isOnline, setIsOnline] = useState(true);
-  const [userSetup, setUserSetup] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -66,25 +66,53 @@ const ChatPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    const setupUser = async () => {
-      if (isSignedIn && user && !userSetup) {
-        try {
-          const response = await fetch("/api/user/setup", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              email: user.emailAddresses[0]?.emailAddress,
-              username: user.username || user.firstName || "user",
-            }),
-          });
-          if (response.ok) setUserSetup(true);
-        } catch (error) {
-          console.error("Error setting up user:", error);
+    if (!isLoaded) return;
+    if (!isSignedIn || !user?.id) {
+      setHistoryLoading(false);
+      return;
+    }
+
+    const loadHistory = async () => {
+      try {
+        const res = await fetch("/api/chat", { cache: "no-store" });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            messages?: Array<{
+              id: string;
+              type: "user" | "ai";
+              content: string;
+              timestamp: string;
+            }>;
+          };
+          if (Array.isArray(data.messages)) {
+            setMessages(
+              data.messages.map((m) => ({
+                id: m.id,
+                type: m.type,
+                content: m.content,
+                timestamp: new Date(m.timestamp),
+              }))
+            );
+          }
         }
+      } catch (err) {
+        console.error("Failed to load chat history:", err);
+      } finally {
+        setHistoryLoading(false);
       }
     };
-    setupUser();
-  }, [isSignedIn, user, userSetup]);
+
+    loadHistory();
+  }, [isLoaded, isSignedIn, user?.id]);
+
+  const handleClearChat = async () => {
+    setMessages([]);
+    try {
+      await fetch("/api/chat", { method: "DELETE" });
+    } catch (err) {
+      console.error("Failed to clear chat history:", err);
+    }
+  };
 
   const sendMessage = async (overrideText?: string) => {
     const text = (overrideText ?? inputValue).trim();
@@ -175,12 +203,12 @@ const ChatPage: React.FC = () => {
           <span className="hidden sm:inline">{isOnline ? "Online" : "Offline"}</span>
         </span>
       )}
-      {messages.length > 0 && (
+      {!historyLoading && messages.length > 0 && (
         <button
           type="button"
-          onClick={() => setMessages([])}
-          aria-label="Wyczyść rozmowę"
-          title="Wyczyść rozmowę"
+          onClick={handleClearChat}
+          aria-label="Nowa rozmowa (wyczyść historię)"
+          title="Nowa rozmowa"
           className="m3-state-layer p-2 rounded-full text-on-surface-variant cursor-pointer"
         >
           <Trash2 className="w-5 h-5" aria-hidden="true" />

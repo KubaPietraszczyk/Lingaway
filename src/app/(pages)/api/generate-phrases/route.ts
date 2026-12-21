@@ -15,10 +15,11 @@ import {
 } from '@/lib/replicate';
 import {
   PHRASES_SYSTEM_PROMPT,
+  buildCourseBannerPrompt,
   buildPhraseImagePrompt,
   buildPhrasesPrompt,
 } from '@/prompts';
-import { getPolishLanguageName } from '@/lib/languages';
+import { getEnglishLanguageName, getPolishLanguageName } from '@/lib/languages';
 
 // Types
 interface GeneratePhraseRequest {
@@ -26,6 +27,7 @@ interface GeneratePhraseRequest {
   target_lang: string;
   proficiency_level: string;
   travel_purpose: string;
+  categories?: string[];
   study_time: string;
   course_title?: string;
   course_description?: string;
@@ -136,6 +138,39 @@ async function uploadImageToStorage(buffer: Buffer, ext = 'png'): Promise<string
   }
 }
 
+async function generateCourseBanner(
+  courseId: string,
+  targetLang: string,
+  travelPurpose: string
+): Promise<string | null> {
+  try {
+    const prompt = buildCourseBannerPrompt({
+      target_lang: targetLang,
+      travel_purpose: travelPurpose,
+    });
+    const imageUrl = await runReplicateImage({
+      prompt,
+      aspect_ratio: '16:9',
+      output_format: 'png',
+      image_size: 1024,
+      speed_mode: 'Extra Juiced 🔥 (more speed)',
+    });
+    if (!imageUrl) return null;
+
+    const downloaded = await downloadImageFromUrl(imageUrl);
+    if (!downloaded) return null;
+
+    const bannerDir = join(process.cwd(), 'public', 'uploads', 'banners');
+    await mkdir(bannerDir, { recursive: true });
+    const fileName = `course_${courseId}.png`;
+    await writeFile(join(bannerDir, fileName), downloaded.buffer);
+    return `/uploads/banners/${fileName}`;
+  } catch (err) {
+    console.error('Error generating course banner:', err);
+    return null;
+  }
+}
+
 async function generatePhrasesWithReplicate(
   input: GeneratePhraseRequest
 ): Promise<PhrasesResponse | null> {
@@ -178,28 +213,70 @@ const LEVEL_LABELS_PL: Record<string, string> = {
   proficiency: 'C2 (biegły)',
 };
 
-// Helper function to generate course title and description in Polish
+const LEVEL_LABELS_EN: Record<string, string> = {
+  beginner: 'A1 (Beginner)',
+  elementary: 'A2 (Elementary)',
+  intermediate: 'B1 (Intermediate)',
+  'upper-intermediate': 'B2 (Upper-Intermediate)',
+  advanced: 'C1 (Advanced)',
+  proficiency: 'C2 (Proficiency)',
+};
+
+function formatPurposeTitle(input: GeneratePhraseRequest): string {
+  const list =
+    Array.isArray(input.categories) && input.categories.length > 0
+      ? input.categories
+      : input.travel_purpose
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+
+  if (list.length <= 2) return list.join(', ') || input.travel_purpose;
+  return `${list.slice(0, 2).join(', ')} +${list.length - 2}`;
+}
+
 function generateCourseMetadata(input: GeneratePhraseRequest): {
   title: string;
   description: string;
 } {
-  const sourceLang = getPolishLanguageName(input.source_lang);
-  const targetLang = getPolishLanguageName(input.target_lang);
-  const levelLabel = LEVEL_LABELS_PL[input.proficiency_level] || input.proficiency_level;
+  const isPolishSource = input.source_lang.trim().toLowerCase().startsWith('pl');
   const hours = Number(input.study_time);
+  const shortPurpose = formatPurposeTitle(input);
+
+  if (isPolishSource) {
+    const sourceLang = getPolishLanguageName(input.source_lang);
+    const targetLang = getPolishLanguageName(input.target_lang);
+    const levelLabel = LEVEL_LABELS_PL[input.proficiency_level] || input.proficiency_level;
+    const timeText =
+      Number.isFinite(hours) && hours > 0
+        ? hours < 1
+          ? `${Math.round(hours * 60)} min`
+          : `${hours} godz.`
+        : `${input.study_time}`;
+
+    return {
+      title: input.course_title || `${sourceLang} → ${targetLang} • ${shortPurpose}`,
+      description:
+        input.course_description ||
+        `Najważniejsze zwroty (${targetLang}) — ${input.travel_purpose.toLowerCase()}, poziom ${levelLabel}. Czas nauki: ${timeText}.`,
+    };
+  }
+
+  const sourceLang = getEnglishLanguageName(input.source_lang);
+  const targetLang = getEnglishLanguageName(input.target_lang);
+  const levelLabel = LEVEL_LABELS_EN[input.proficiency_level] || input.proficiency_level;
   const timeText =
     Number.isFinite(hours) && hours > 0
       ? hours < 1
         ? `${Math.round(hours * 60)} min`
-        : `${hours} godz.`
+        : `${hours} hr`
       : `${input.study_time}`;
 
-  const defaultTitle = `${sourceLang} → ${targetLang} • ${input.travel_purpose}`;
-  const defaultDescription = `Najważniejsze zwroty (${targetLang}) — ${input.travel_purpose.toLowerCase()}, poziom ${levelLabel}. Czas nauki: ${timeText}.`;
-
   return {
-    title: input.course_title || defaultTitle,
-    description: input.course_description || defaultDescription,
+    title: input.course_title || `${sourceLang} → ${targetLang} • ${shortPurpose}`,
+    description:
+      input.course_description ||
+      `Essential ${targetLang} phrases — ${input.travel_purpose.toLowerCase()}, level ${levelLabel}. Study time: ${timeText}.`,
   };
 }
 
@@ -344,9 +421,17 @@ export async function POST(request: NextRequest) {
       };
     });
 
+    // Generate panoramic 16:9 course banner (landmarks + flag motif)
+    const bannerUrl = await generateCourseBanner(
+      result.courseId,
+      body.target_lang,
+      body.travel_purpose
+    );
+
     return NextResponse.json({
       success: true,
       course_id: result.courseId,
+      banner_url: bannerUrl,
       course_title: result.courseTitle,
       course_description: result.courseDescription,
       request_id: result.requestId,

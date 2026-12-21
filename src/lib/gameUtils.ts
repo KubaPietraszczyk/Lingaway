@@ -84,17 +84,62 @@ export function compareAnswer(input: string, expected: string): AnswerComparison
   return { isCorrect: false, exactMatch: false, accentOnlyDiff: false };
 }
 
+let lastPracticeTimestamp = Date.now();
+
+export function resetPracticeTimer(): void {
+  lastPracticeTimestamp = Date.now();
+}
+
 export async function recordPhrasePractice(
   phraseId: string,
-  correct: boolean
+  correct: boolean,
+  elapsedSeconds?: number
 ): Promise<void> {
+  const now = Date.now();
+  const computedElapsed =
+    typeof elapsedSeconds === "number" && elapsedSeconds > 0
+      ? Math.min(120, Math.max(1, Math.round(elapsedSeconds)))
+      : Math.min(60, Math.max(2, Math.round((now - lastPracticeTimestamp) / 1000)));
+  lastPracticeTimestamp = now;
+
   try {
-    await fetch(`/api/phrases/${phraseId}/practice`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ correct }),
-    });
+    await Promise.all([
+      fetch(`/api/phrases/${phraseId}/practice`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ correct }),
+      }),
+      fetch("/api/game-results", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          phraseId,
+          score: correct ? 100 : 0,
+          timeTaken: computedElapsed,
+        }),
+      }),
+    ]);
   } catch (err) {
     console.error("Error saving phrase practice:", err);
+  }
+}
+
+export async function recordGameSessionResult(
+  phraseId: string,
+  accuracyPercent: number,
+  timeTakenSeconds: number
+): Promise<void> {
+  try {
+    await fetch("/api/game-results", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        phraseId,
+        score: accuracyPercent,
+        timeTaken: Math.max(1, Math.round(timeTakenSeconds)),
+      }),
+    });
+  } catch (err) {
+    console.error("Error saving game session result:", err);
   }
 }

@@ -5,8 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
+  Bell,
+  Check,
   ChevronRight,
+  Plane,
   Plus,
+  RotateCcw,
   Sparkles,
 } from "lucide-react";
 import { CircleFlag } from "react-circle-flags";
@@ -44,9 +48,73 @@ interface CourseItem {
   description: string;
   sourceLanguage: string;
   targetLanguage: string;
+  targetLanguageCode: string | null;
   targetFlag: React.ReactNode;
   progress: number;
   phrases: number;
+}
+
+interface TripInfo {
+  id: string;
+  destinationLanguageCode: string;
+  departureDate: string;
+  returnDate: string;
+}
+
+interface ReminderItem {
+  id: string;
+  type: string;
+  scheduledAt: string;
+  content: string;
+  isSent: boolean;
+}
+
+function getTripCountdownLabel(trip: TripInfo): {
+  badge: string;
+  subtitle: string;
+} {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const dep = new Date(`${trip.departureDate}T00:00:00`);
+  const ret = trip.returnDate ? new Date(`${trip.returnDate}T00:00:00`) : null;
+  const daysToDep = Math.round((dep.getTime() - today.getTime()) / 86_400_000);
+
+  if (daysToDep > 1) {
+    return {
+      badge: `Wylot za ${daysToDep} dni`,
+      subtitle: `Planowany wyjazd: ${dep.toLocaleDateString("pl-PL")}`,
+    };
+  }
+  if (daysToDep === 1) {
+    return {
+      badge: "Wylot już jutro!",
+      subtitle: "Ostatni moment na szybką powtórkę zwrotów.",
+    };
+  }
+  if (daysToDep === 0) {
+    return {
+      badge: "Wylot dzisiaj!",
+      subtitle: "Szczęśliwej podróży — najważniejsze zwroty masz pod ręką.",
+    };
+  }
+  if (ret) {
+    const daysToRet = Math.round(
+      (ret.getTime() - today.getTime()) / 86_400_000
+    );
+    if (daysToRet >= 0) {
+      return {
+        badge:
+          daysToRet === 0
+            ? "Powrót dzisiaj"
+            : `W podróży • powrót za ${daysToRet} ${daysToRet === 1 ? "dzień" : "dni"}`,
+        subtitle: "Korzystaj z kursu i AI Tutora w terenie!",
+      };
+    }
+  }
+  return {
+    badge: "Podróż zakończona",
+    subtitle: "Możesz zaktualizować kolejny wyjazd w Ustawieniach profilu.",
+  };
 }
 
 function getLanguageFlag(language: string, size = 36): React.ReactNode {
@@ -153,6 +221,13 @@ const MainPage = () => {
   } = useUserProfile();
   const [courses, setCourses] = useState<CourseItem[]>([]);
   const [coursesLoading, setCoursesLoading] = useState(true);
+  const [trip, setTrip] = useState<TripInfo | null>(null);
+  const [reminders, setReminders] = useState<ReminderItem[]>([]);
+  const [reviewInfo, setReviewInfo] = useState<{
+    count: number;
+    missedCount: number;
+    staleCount: number;
+  }>({ count: 0, missedCount: 0, staleCount: 0 });
 
   useEffect(() => {
     const fetchCourses = async () => {
@@ -172,6 +247,10 @@ const MainPage = () => {
                 description: course.description || "Spersonalizowany kurs językowy",
                 sourceLanguage: sourcePl,
                 targetLanguage: targetPl,
+                targetLanguageCode:
+                  course.targetLanguageCode ??
+                  findLanguage(languages.targetLanguage)?.code ??
+                  null,
                 targetFlag: getLanguageFlag(languages.targetLanguage, 44),
                 progress: stats.progress,
                 phrases: stats.phrases,
@@ -192,7 +271,66 @@ const MainPage = () => {
       }
     };
     fetchCourses();
+
+    // Fetch planned trip, due reminders, and difficult phrases count in parallel
+    void (async () => {
+      try {
+        const [profileRes, remindersRes, reviewRes] = await Promise.all([
+          fetch("/api/user/profile", { cache: "no-store" }),
+          fetch("/api/reminders", { cache: "no-store" }),
+          fetch("/api/phrases/review", { cache: "no-store" }),
+        ]);
+
+        if (profileRes.ok) {
+          const pData = await profileRes.json();
+          if (pData.trip) setTrip(pData.trip);
+        }
+        if (remindersRes.ok) {
+          const rData = await remindersRes.json();
+          if (Array.isArray(rData.reminders)) {
+            const nowPlus24h = Date.now() + 24 * 60 * 60 * 1000;
+            setReminders(
+              rData.reminders.filter(
+                (r: ReminderItem) =>
+                  !r.isSent && new Date(r.scheduledAt).getTime() <= nowPlus24h
+              )
+            );
+          }
+        }
+        if (reviewRes.ok) {
+          const revData = await reviewRes.json();
+          setReviewInfo({
+            count: revData.count ?? 0,
+            missedCount: revData.missedCount ?? 0,
+            staleCount: revData.staleCount ?? 0,
+          });
+        }
+      } catch (err) {
+        console.error("Failed to fetch dashboard widgets:", err);
+      }
+    })();
   }, []);
+
+  const handleCompleteReminder = async (id: string) => {
+    setReminders((prev) => prev.filter((r) => r.id !== id));
+    try {
+      await fetch("/api/reminders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, isSent: true }),
+      });
+    } catch (err) {
+      console.error("Error completing reminder:", err);
+    }
+  };
+
+  const tripCourse = trip
+    ? courses.find(
+        (c) =>
+          c.targetLanguageCode?.toLowerCase() ===
+          trip.destinationLanguageCode.toLowerCase()
+      ) ?? null
+    : null;
 
   const heroCourse = courses[0] ?? null;
 
@@ -244,6 +382,152 @@ const MainPage = () => {
             Nowy kurs
           </M3Button>
         </section>
+
+        {/* Due Reminders Banner */}
+        {reminders.length > 0 && (
+          <section aria-label="Przypomnienia" className="flex flex-col gap-2">
+            {reminders.slice(0, 2).map((rem) => (
+              <div
+                key={rem.id}
+                className="rounded-2xl bg-tertiary-container/60 border border-tertiary/30 px-4 py-3 flex items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-8 h-8 rounded-full bg-tertiary text-on-tertiary flex items-center justify-center shrink-0">
+                    <Bell className="w-4 h-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-on-surface truncate">
+                      {rem.content}
+                    </p>
+                    <p className="text-xs text-on-surface-variant">
+                      Zaplanowano:{" "}
+                      {new Date(rem.scheduledAt).toLocaleString("pl-PL", {
+                        day: "2-digit",
+                        month: "short",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleCompleteReminder(rem.id)}
+                  aria-label="Oznacz przypomnienie jako wykonane"
+                  className="m3-state-layer inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-surface text-on-surface text-xs font-medium shrink-0 cursor-pointer"
+                >
+                  <Check className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
+                  Zrobione
+                </button>
+              </div>
+            ))}
+          </section>
+        )}
+
+        {/* Trip Countdown Widget */}
+        {trip && (
+          <section
+            aria-label="Odliczanie do podróży"
+            className="rounded-3xl bg-surface-container-low border border-outline-variant/40 p-5 flex flex-col sm:flex-row sm:items-center gap-4"
+          >
+            <div className="w-14 h-14 rounded-2xl bg-surface-container-lowest flex items-center justify-center shrink-0">
+              {getLanguageFlag(trip.destinationLanguageCode, 40)}
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container text-xs font-semibold">
+                  <Plane className="w-3.5 h-3.5" aria-hidden="true" />
+                  {getTripCountdownLabel(trip).badge}
+                </span>
+                <span className="text-xs font-medium text-on-surface-variant">
+                  Kierunek: {getPolishLanguageName(trip.destinationLanguageCode)}
+                </span>
+              </div>
+              <p className="text-xs text-on-surface-variant mt-1">
+                {getTripCountdownLabel(trip).subtitle}
+              </p>
+              {tripCourse && (
+                <div className="mt-2.5 flex items-center gap-3 max-w-xs">
+                  <div
+                    aria-hidden="true"
+                    className="flex-1 h-1.5 rounded-full bg-surface-container-highest overflow-hidden"
+                  >
+                    <div
+                      className="h-full rounded-full bg-primary transition-all duration-300"
+                      style={{ width: `${tripCourse.progress}%` }}
+                    />
+                  </div>
+                  <span className="text-xs font-medium text-on-surface-variant tabular-nums">
+                    Gotowość: {tripCourse.progress}%
+                  </span>
+                </div>
+              )}
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {tripCourse ? (
+                <M3Button
+                  variant="tonal"
+                  size="sm"
+                  onClick={() => openCourse(tripCourse)}
+                >
+                  Poćwicz przed wyjazdem
+                </M3Button>
+              ) : (
+                <M3Button
+                  variant="tonal"
+                  size="sm"
+                  onClick={() => router.push("/onboarding")}
+                >
+                  Stwórz kurs na wyjazd
+                </M3Button>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* Global Difficult Phrases Review Card */}
+        {reviewInfo.count > 0 && (
+          <section
+            aria-label="Powtórka trudnych zwrotów"
+            className="rounded-3xl bg-error-container/35 border border-error/20 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          >
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-11 h-11 rounded-2xl bg-error-container text-on-error-container flex items-center justify-center shrink-0">
+                <RotateCcw className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-base font-medium text-on-surface">
+                  Do powtórki: {reviewInfo.count}{" "}
+                  {reviewInfo.count === 1
+                    ? "zwrot"
+                    : reviewInfo.count < 5
+                      ? "zwroty"
+                      : "zwrotów"}
+                </h3>
+                <p className="text-xs text-on-surface-variant mt-0.5">
+                  {reviewInfo.missedCount > 0
+                    ? `${reviewInfo.missedCount} sprawiło trudność`
+                    : ""}
+                  {reviewInfo.missedCount > 0 && reviewInfo.staleCount > 0
+                    ? " • "
+                    : ""}
+                  {reviewInfo.staleCount > 0
+                    ? `${reviewInfo.staleCount} dawno niepowtarzanych (>7 dni)`
+                    : ""}
+                </p>
+              </div>
+            </div>
+            <M3Button
+              variant="filled"
+              size="sm"
+              onClick={() => router.push("/review")}
+              className="w-full sm:w-auto shrink-0"
+            >
+              Rozpocznij powtórkę
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </M3Button>
+          </section>
+        )}
 
         {/* Hero Continue Learning Card or Empty State */}
         {coursesLoading ? (

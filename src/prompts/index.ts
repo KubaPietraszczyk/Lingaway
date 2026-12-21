@@ -8,5 +8,7 @@ export {
 } from "./phrases";
 export {
   buildPhraseImagePrompt,
+  buildCourseBannerPrompt,
   type PhraseImagePromptInput,
+  type CourseBannerPromptInput,
 } from "./images";

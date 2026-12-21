@@ -55,6 +55,7 @@ const CoursesDirectoryContent = () => {
   const [courses, setCourses] = useState<CourseSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
+  const [selectedLang, setSelectedLang] = useState<string>("all");
 
   useEffect(() => {
     if (explicitCourseId) return;
@@ -81,15 +82,39 @@ const CoursesDirectoryContent = () => {
     fetchCourses();
   }, [explicitCourseId, isLoaded, user?.id]);
 
+  const availableLanguages = useMemo(() => {
+    const map = new Map<string, { code: string; polishName: string; flagEmoji: string }>();
+    for (const c of courses) {
+      const code = c.targetLanguageCode?.toLowerCase();
+      if (!code || map.has(code)) continue;
+      const def = findLanguage(code);
+      if (def) {
+        map.set(code, {
+          code: def.code,
+          polishName: def.polishName,
+          flagEmoji: def.flagEmoji,
+        });
+      }
+    }
+    return Array.from(map.values()).toSorted((a, b) =>
+      a.polishName.localeCompare(b.polishName, "pl")
+    );
+  }, [courses]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return courses;
-    return courses.filter(
-      (c) =>
+    return courses.filter((c) => {
+      const matchesLang =
+        selectedLang === "all" ||
+        c.targetLanguageCode?.toLowerCase() === selectedLang;
+      if (!matchesLang) return false;
+      if (!q) return true;
+      return (
         c.title.toLowerCase().includes(q) ||
         (c.description ?? "").toLowerCase().includes(q)
-    );
-  }, [courses, query]);
+      );
+    });
+  }, [courses, query, selectedLang]);
 
   if (explicitCourseId) {
     return <CoursePage courseId={explicitCourseId} />;
@@ -111,22 +136,60 @@ const CoursesDirectoryContent = () => {
     >
       <div className="flex flex-col gap-6">
         {courses.length > 0 && (
-          <div className="relative max-w-md">
-            <label htmlFor="courses-search" className="sr-only">
-              Szukaj kursu
-            </label>
-            <Search
-              className="w-4 h-4 text-on-surface-variant absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
-              aria-hidden="true"
-            />
-            <input
-              id="courses-search"
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Szukaj kursu..."
-              className="w-full h-11 pl-11 pr-4 rounded-full bg-surface-container-highest text-on-surface placeholder:text-on-surface-variant text-sm border border-transparent focus:border-primary focus:outline-none"
-            />
+          <div className="flex flex-col gap-3">
+            <div className="relative max-w-md">
+              <label htmlFor="courses-search" className="sr-only">
+                Szukaj kursu
+              </label>
+              <Search
+                className="w-4 h-4 text-on-surface-variant absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                id="courses-search"
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Szukaj kursu..."
+                className="w-full h-11 pl-11 pr-4 rounded-full bg-surface-container-highest text-on-surface placeholder:text-on-surface-variant text-sm border border-transparent focus:border-primary focus:outline-none"
+              />
+            </div>
+
+            {availableLanguages.length >= 2 && (
+              <div
+                role="group"
+                aria-label="Filtruj kursy według języka"
+                className="flex flex-wrap gap-2"
+              >
+                <button
+                  type="button"
+                  onClick={() => setSelectedLang("all")}
+                  aria-pressed={selectedLang === "all"}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                    selectedLang === "all"
+                      ? "bg-primary text-on-primary"
+                      : "bg-surface-container-low border border-outline-variant/40 text-on-surface-variant hover:text-on-surface"
+                  }`}
+                >
+                  Wszystkie ({courses.length})
+                </button>
+                {availableLanguages.map((lang) => (
+                  <button
+                    key={lang.code}
+                    type="button"
+                    onClick={() => setSelectedLang(lang.code)}
+                    aria-pressed={selectedLang === lang.code}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                      selectedLang === lang.code
+                        ? "bg-primary text-on-primary"
+                        : "bg-surface-container-low border border-outline-variant/40 text-on-surface-variant hover:text-on-surface"
+                    }`}
+                  >
+                    {lang.flagEmoji} {lang.polishName}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
 

@@ -50,6 +50,8 @@ export default function MatchPairsGamePage() {
   const [bestStreak, setBestStreak] = useState(0);
   const [missedPhrases, setMissedPhrases] = useState<GamePhrase[]>([]);
   const [sessionDone, setSessionDone] = useState(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const sessionStartRef = useRef<number>(Date.now());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -91,6 +93,8 @@ export default function MatchPairsGamePage() {
       setBestStreak(0);
       setMissedPhrases([]);
       setSessionDone(false);
+      setElapsedSeconds(0);
+      sessionStartRef.current = Date.now();
       if (nextRounds.length > 0) {
         setupRound(nextRounds[0]);
       }
@@ -172,6 +176,7 @@ export default function MatchPairsGamePage() {
             setRoundIndex(nextIdx);
             setupRound(rounds[nextIdx]);
           } else {
+            setElapsedSeconds(Math.max(1, Math.round((Date.now() - sessionStartRef.current) / 1000)));
             setSessionDone(true);
           }
         }, 650);
@@ -260,6 +265,8 @@ export default function MatchPairsGamePage() {
           totalCount={sessionPhrases.length}
           correctCount={score}
           bestStreak={bestStreak}
+          elapsedSeconds={elapsedSeconds}
+          sessionPhraseId={sessionPhrases[0]?.phrase_id}
           missedPhrases={missedPhrases}
           onRetryMissed={
             missedPhrases.length > 0

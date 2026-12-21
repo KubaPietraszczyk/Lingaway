@@ -97,6 +97,8 @@ export default function GapFillerPage() {
   const [bestStreak, setBestStreak] = useState(0);
   const [missedPhrases, setMissedPhrases] = useState<GamePhrase[]>([]);
   const [sessionDone, setSessionDone] = useState(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const sessionStartRef = useRef<number>(Date.now());
 
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -116,6 +118,8 @@ export default function GapFillerPage() {
     setBestStreak(0);
     setMissedPhrases([]);
     setSessionDone(false);
+    setElapsedSeconds(0);
+    sessionStartRef.current = Date.now();
   }, []);
 
   const fetchCourseData = useCallback(async () => {
@@ -201,6 +205,7 @@ export default function GapFillerPage() {
       setIsCorrect(null);
       setAccentTip(false);
     } else {
+      setElapsedSeconds(Math.max(1, Math.round((Date.now() - sessionStartRef.current) / 1000)));
       setSessionDone(true);
     }
   };
@@ -251,6 +256,8 @@ export default function GapFillerPage() {
           totalCount={sessionPhrases.length}
           correctCount={score}
           bestStreak={bestStreak}
+          elapsedSeconds={elapsedSeconds}
+          sessionPhraseId={sessionPhrases[0]?.phrase_id}
           missedPhrases={missedPhrases}
           onRetryMissed={
             missedPhrases.length > 0

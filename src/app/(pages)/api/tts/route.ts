@@ -9,6 +9,7 @@ import {
   resolveMinimaxLanguageBoost,
   runReplicateTTS,
 } from "@/lib/replicate";
+import { enforceAudioCacheLimits } from "@/lib/storageCleanup";
 
 const AUDIO_DIR = path.join(process.cwd(), "public", "uploads", "audio");
 const inFlightGenerations = new Map<string, Promise<string>>();
@@ -66,6 +67,9 @@ async function generateAndCacheAudio(
   await fs.mkdir(AUDIO_DIR, { recursive: true });
   await fs.writeFile(filePath, audioBuffer);
 
+  // Enforce 200 MB / 30-day LRU cache limits in the background
+  void enforceAudioCacheLimits().catch(() => {});
+
   return publicUrl;
 }
 
@@ -113,8 +117,10 @@ export async function POST(req: NextRequest) {
     const filePath = path.join(AUDIO_DIR, fileName);
     const publicUrl = `/uploads/audio/${fileName}`;
 
-    // Fast path: already cached on disk
+    // Fast path: already cached on disk (refresh mtime for LRU tracking)
     if (await fileExists(filePath)) {
+      const now = new Date();
+      void fs.utimes(filePath, now, now).catch(() => {});
       if (phraseId) {
         await prisma.generatedPhrase
           .updateMany({

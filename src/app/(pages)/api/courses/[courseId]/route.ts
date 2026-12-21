@@ -1,7 +1,13 @@
 // app/api/courses/[courseId]/route.ts
 import { NextRequest, NextResponse } from "next/server";
+import fs from "fs/promises";
+import path from "path";
 import { prisma } from "@/lib/prisma";
 import { ensureDbUser } from "@/lib/ensureUser";
+import {
+  cleanupOrphanedMediaFiles,
+  deleteUploadFile,
+} from "@/lib/storageCleanup";
 import { auth } from "@clerk/nextjs/server";
 
 export async function GET(
@@ -76,6 +82,22 @@ export async function GET(
         ? Math.round((masteredPhrases / totalPhrases) * 100)
         : 0;
 
+    const bannerRelUrl = `/uploads/banners/course_${course.id}.png`;
+    const bannerDiskPath = path.join(
+      process.cwd(),
+      "public",
+      "uploads",
+      "banners",
+      `course_${course.id}.png`
+    );
+    let bannerUrl: string | null = null;
+    try {
+      await fs.access(bannerDiskPath);
+      bannerUrl = bannerRelUrl;
+    } catch {
+      bannerUrl = null;
+    }
+
     return NextResponse.json({
       course: {
         id: course.id,
@@ -83,6 +105,7 @@ export async function GET(
         description: course.description,
         progress,
         targetLanguageCode: phrases[0]?.language_code ?? null,
+        bannerUrl,
       },
       phrases,
     });
@@ -123,6 +146,8 @@ export async function DELETE(
     }
 
     const phraseIds = course.phrases.map((cp) => cp.phraseId);
+    let candidateImageUrls: Array<string | null> = [];
+    let candidateAudioUrls: Array<string | null> = [];
 
     await prisma.$transaction(async (tx) => {
       // 1. Remove links between this course and its phrases
@@ -145,6 +170,13 @@ export async function DELETE(
         const orphanedIds = phraseIds.filter((id) => !referencedSet.has(id));
 
         if (orphanedIds.length > 0) {
+          const orphanedRows = await tx.generatedPhrase.findMany({
+            where: { id: { in: orphanedIds } },
+            select: { imageUrl: true, audioUrl: true },
+          });
+          candidateImageUrls = orphanedRows.map((r) => r.imageUrl);
+          candidateAudioUrls = orphanedRows.map((r) => r.audioUrl);
+
           await tx.userPhraseProgress.deleteMany({
             where: { phraseId: { in: orphanedIds } },
           });
@@ -158,7 +190,21 @@ export async function DELETE(
       }
     });
 
-    return NextResponse.json({ success: true, deletedCourseId: course.id });
+    // Clean up orphaned image, audio & banner files from disk (best-effort)
+    const [cleanupResult] = await Promise.all([
+      cleanupOrphanedMediaFiles(candidateImageUrls, candidateAudioUrls).catch(
+        () => ({ deletedCount: 0, freedBytes: 0 })
+      ),
+      deleteUploadFile(`/uploads/banners/course_${course.id}.png`).catch(
+        () => 0
+      ),
+    ]);
+
+    return NextResponse.json({
+      success: true,
+      deletedCourseId: course.id,
+      cleanedFiles: cleanupResult.deletedCount,
+    });
   } catch (error) {
     console.error("Error deleting course:", error);
     return NextResponse.json(

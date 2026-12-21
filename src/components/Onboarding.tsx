@@ -102,8 +102,9 @@ const Onboarding: React.FC = () => {
             proficiency_level: userData.level,
             travel_purpose:
               userData.categories.length > 0
-                ? userData.categories[0]
+                ? userData.categories.join(", ")
                 : "general",
+            categories: userData.categories,
             study_time: studyTimeInHours,
           }),
         });

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
   Check,
   ChevronLeft,
@@ -36,6 +36,8 @@ const Flashcards: React.FC<FlashcardsProps> = ({
   const [correctCount, setCorrectCount] = useState(0);
   const [missedPhrases, setMissedPhrases] = useState<GamePhrase[]>([]);
   const [sessionDone, setSessionDone] = useState(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const sessionStartRef = useRef<number>(Date.now());
 
   useEffect(() => {
     setDeck(orderPhrasesForSession(phrases));
@@ -44,6 +46,8 @@ const Flashcards: React.FC<FlashcardsProps> = ({
     setCorrectCount(0);
     setMissedPhrases([]);
     setSessionDone(false);
+    setElapsedSeconds(0);
+    sessionStartRef.current = Date.now();
   }, [phrases]);
 
   useEffect(() => () => stopSpeaking(), []);
@@ -56,6 +60,8 @@ const Flashcards: React.FC<FlashcardsProps> = ({
     setCorrectCount(0);
     setMissedPhrases([]);
     setSessionDone(false);
+    setElapsedSeconds(0);
+    sessionStartRef.current = Date.now();
   }, []);
 
   if (!deck.length) {
@@ -83,6 +89,8 @@ const Flashcards: React.FC<FlashcardsProps> = ({
         <GameSummary
           totalCount={deck.length}
           correctCount={correctCount}
+          elapsedSeconds={elapsedSeconds}
+          sessionPhraseId={deck[0]?.phrase_id}
           missedPhrases={missedPhrases}
           retryMissedLabel={`Powtórz nieopanowane (${missedPhrases.length})`}
           onRetryMissed={
@@ -137,6 +145,7 @@ const Flashcards: React.FC<FlashcardsProps> = ({
       setIsFlipped(false);
       setCurrentIndex((i) => i + 1);
     } else {
+      setElapsedSeconds(Math.max(1, Math.round((Date.now() - sessionStartRef.current) / 1000)));
       setSessionDone(true);
     }
   };
@@ -179,7 +188,7 @@ const Flashcards: React.FC<FlashcardsProps> = ({
             <PhraseImage
               phrase={currentCard}
               hideIfMissing
-              className="w-40 h-28"
+              className="w-56 h-56 sm:w-64 sm:h-64 shadow-md"
               alt={currentCard.phrase_text}
             />
           )}

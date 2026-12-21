@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useUser } from "@clerk/nextjs";
 import { Check, Flame, Volume2, X } from "lucide-react";
 import { GameShell } from "@/components/layout/GameShell";
@@ -93,6 +93,8 @@ export default function TranslationGamePage() {
   const [bestStreak, setBestStreak] = useState(0);
   const [missedPhrases, setMissedPhrases] = useState<GamePhrase[]>([]);
   const [sessionDone, setSessionDone] = useState(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const sessionStartRef = useRef<number>(Date.now());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -117,6 +119,8 @@ export default function TranslationGamePage() {
       setBestStreak(0);
       setMissedPhrases([]);
       setSessionDone(false);
+      setElapsedSeconds(0);
+      sessionStartRef.current = Date.now();
     },
     []
   );
@@ -204,6 +208,7 @@ export default function TranslationGamePage() {
       setAnswered(false);
       setIsCorrect(null);
     } else {
+      setElapsedSeconds(Math.max(1, Math.round((Date.now() - sessionStartRef.current) / 1000)));
       setSessionDone(true);
     }
   };
@@ -242,6 +247,8 @@ export default function TranslationGamePage() {
           totalCount={sessionPhrases.length}
           correctCount={score}
           bestStreak={bestStreak}
+          elapsedSeconds={elapsedSeconds}
+          sessionPhraseId={sessionPhrases[0]?.phrase_id}
           missedPhrases={missedPhrases}
           onRetryMissed={
             missedPhrases.length > 0

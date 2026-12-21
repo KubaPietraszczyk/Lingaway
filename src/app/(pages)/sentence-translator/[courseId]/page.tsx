@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useUser } from "@clerk/nextjs";
 import { Lightbulb, RotateCcw, Volume2, Puzzle } from "lucide-react";
 import { GameShell } from "@/components/layout/GameShell";
@@ -133,6 +133,8 @@ export default function SentenceTranslatorPage() {
   const [bestStreak, setBestStreak] = useState(0);
   const [missedPhrases, setMissedPhrases] = useState<GamePhrase[]>([]);
   const [sessionDone, setSessionDone] = useState(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const sessionStartRef = useRef<number>(Date.now());
 
   const startSession = useCallback(
     (source: GamePhrase[], fullPool: GamePhrase[]) => {
@@ -152,6 +154,8 @@ export default function SentenceTranslatorPage() {
       setBestStreak(0);
       setMissedPhrases([]);
       setSessionDone(false);
+      setElapsedSeconds(0);
+      sessionStartRef.current = Date.now();
     },
     []
   );
@@ -251,6 +255,7 @@ export default function SentenceTranslatorPage() {
       setAnswered(false);
       setIsCorrect(null);
     } else {
+      setElapsedSeconds(Math.max(1, Math.round((Date.now() - sessionStartRef.current) / 1000)));
       setSessionDone(true);
     }
   };
@@ -289,6 +294,8 @@ export default function SentenceTranslatorPage() {
           totalCount={sessionPhrases.length}
           correctCount={score}
           bestStreak={bestStreak}
+          elapsedSeconds={elapsedSeconds}
+          sessionPhraseId={sessionPhrases[0]?.phrase_id}
           missedPhrases={missedPhrases}
           onRetryMissed={
             missedPhrases.length > 0

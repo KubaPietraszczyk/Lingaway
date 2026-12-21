@@ -135,6 +135,12 @@ export async function POST(
       return NextResponse.json({ error: "Course not found" }, { status: 404 });
     }
 
+    const nativeLangRecord = await prisma.userLanguage.findFirst({
+      where: { userId: user.id, proficiencyLevel: "native" },
+      select: { languageCode: true },
+    });
+    const sourceLang = nativeLangRecord?.languageCode || "pl";
+
     const targetLang = course.phrases[0]?.phrase.languageCode || "en";
     const existingTargets = course.phrases.map((cp) => cp.phrase.translatedText);
     const existingSet = new Set(
@@ -146,7 +152,7 @@ export async function POST(
     );
 
     const prompt = buildCourseContinuationPrompt({
-      source_lang: "pl",
+      source_lang: sourceLang,
       target_lang: targetLang,
       proficiency_level: proficiencyLevel,
       topic,

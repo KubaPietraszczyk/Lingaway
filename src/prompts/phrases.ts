@@ -1,29 +1,31 @@
-import { getPolishLanguageName } from "@/lib/languages";
+import { getEnglishLanguageName } from "@/lib/languages";
 
 export interface PhrasePromptInput {
   source_lang: string;
   target_lang: string;
   proficiency_level: string;
   travel_purpose: string;
+  categories?: string[];
   study_time: string;
 }
 
 const LEVEL_DESCRIPTIONS: Record<string, string> = {
-  beginner: "A1 (początkujący — krótkie, konkretne, niezbędne zwroty)",
-  elementary: "A2 (podstawowy — proste zdania w typowych sytuacjach)",
-  intermediate: "B1 (średniozaawansowany — swobodne zdania i uprzejme formy)",
-  "upper-intermediate": "B2 (wyższy średniozaawansowany — naturalne kolokacje i niuanse)",
-  advanced: "C1 (zaawansowany — idiomatyczne, precyzyjne wypowiedzi)",
-  proficiency: "C2 (biegły — w pełni naturalny, autentyczny rejestr)",
+  beginner: "A1 (beginner — short, concrete, essential everyday phrases)",
+  elementary: "A2 (elementary — simple sentences for common situations)",
+  intermediate: "B1 (intermediate — natural sentences and polite forms)",
+  "upper-intermediate":
+    "B2 (upper-intermediate — natural collocations and nuance)",
+  advanced: "C1 (advanced — idiomatic, precise, fluent expressions)",
+  proficiency: "C2 (proficiency — fully natural native-level register)",
 };
 
-export const PHRASES_SYSTEM_PROMPT = `Jesteś doświadczonym metodykiem nauczania języków obcych i leksykografem.
-Tworzysz autentyczne, życiowe zestawy zwrotów do nauki w aplikacji mobilnej z grami językowymi (fiszki, rozsypanka zdaniowa, uzupełnianie luk, słuchanie).
-Zwracasz WYŁĄCZNIE poprawny, czysty obiekt JSON zgodny ze schematem — zero markdownu, zero bloków \`\`\`json, zero komentarzy.`;
+export const PHRASES_SYSTEM_PROMPT = `You are an experienced foreign language curriculum designer and lexicographer.
+You create authentic, practical phrase sets for a language-learning app with interactive games (flashcards, sentence builder, gap-filler, listening, match pairs).
+Return ONLY a valid, raw JSON object matching the requested schema — no markdown, no \`\`\`json fences, no commentary.`;
 
 export function buildPhrasesPrompt(input: PhrasePromptInput): string {
-  const sourceName = getPolishLanguageName(input.source_lang);
-  const targetName = getPolishLanguageName(input.target_lang);
+  const sourceName = getEnglishLanguageName(input.source_lang);
+  const targetName = getEnglishLanguageName(input.target_lang);
   const levelDesc =
     LEVEL_DESCRIPTIONS[input.proficiency_level] ?? input.proficiency_level;
 
@@ -31,38 +33,55 @@ export function buildPhrasesPrompt(input: PhrasePromptInput): string {
   const studyTimeDesc =
     Number.isFinite(hours) && hours > 0
       ? hours < 1
-        ? `${Math.round(hours * 60)} minut dziennie`
-        : `${hours} godz. dziennie`
+        ? `${Math.round(hours * 60)} minutes per day`
+        : `${hours} hour(s) per day`
       : `${input.study_time}`;
 
-  return `Wygeneruj dokładnie 20 unikalnych, praktycznych zwrotów do kursu językowego.
+  const selectedCategories =
+    Array.isArray(input.categories) && input.categories.length > 0
+      ? input.categories
+      : input.travel_purpose
+          .split(",")
+          .map((c) => c.trim())
+          .filter(Boolean);
 
-PARAMETRY KURSU:
-- Język źródłowy (ojczysty ucznia): ${sourceName} (${input.source_lang})
-- Język docelowy (nauczany): ${targetName} (${input.target_lang})
-- Poziom zaawansowania: ${levelDesc}
-- Główna tematyka / cel: ${input.travel_purpose}
-- Planowany czas nauki: ${studyTimeDesc}
+  const hasMultipleCategories = selectedCategories.length > 1;
+  const perCategory = hasMultipleCategories
+    ? Math.max(1, Math.floor(20 / selectedCategories.length))
+    : 20;
 
-ZASADY JAKOŚCI (BARDZO WAŻNE):
-1. Autentyczność: każdy zwrot w "target_text" musi brzmieć jak naturalna wypowiedź rodzimego użytkownika (nie kalka językowa). "source_text" musi być równie naturalne w języku ${sourceName}.
-2. Struktura pod gry językowe: co najmniej 15 z 20 zwrotów MUSI być pełnymi zdaniami lub wyrażeniami wielowyrazowymi (od 3 do 9 słów), aby dobrze działały w grach „Ułóż zdanie” i „Uzupełnij luki”. Pozostałe 3–5 mogą być krótkimi, kluczowymi zwrotami (1–2 słowa).
-3. Zero duplikatów: nie powtarzaj niemal identycznych zdań — pokryj różne realistyczne sytuacje w ramach tematu „${input.travel_purpose}”.
-4. Kolejność od najważniejszych: zacznij od najbardziej potrzebnych zwrotów w codziennych sytuacjach, przechodząc stopniowo do bardziej szczegółowych.
-5. "phonetic_transcription": czytelny zapis wymowy dla ucznia (bez ukośników na początku i końcu).
-6. "context": 1 krótkie zdanie w języku ${sourceName} wyjaśniające sytuację użycia (np. „Gdy prosisz kelnera o rachunek po posiłku”). NIGDY nie powtarzaj w polu "context" tłumaczenia z "target_text", bo pole kontekstu bywa wyświetlane jako podpowiedź w grach.
-7. "topic_label": krótka polska etykieta podtematu (1–2 słowa, np. „Powitania”, „Restauracja”, „Transport”, „Zakupy”, „Pytania”, „Pomoc”) — NIE używaj angielskich słów typu "critical" czy "high".
-8. "image_prompt": konkretny, 1-zdaniowy opis scenki wizualnej po angielsku przedstawiającej sytuację, obiekty lub gesty (np. "A friendly traveler pointing at a train departure board in a sunlit station, flat vector illustration"). NIGDY nie wspominaj w "image_prompt" o napisach, znakach tekstowych ani dymkach dialogowych.
+  const categoryDistributionRule = hasMultipleCategories
+    ? `3. Mandatory category coverage: the learner selected ${selectedCategories.length} topics (${selectedCategories.join(", ")}). You MUST distribute the 20 phrases EVENLY across ALL ${selectedCategories.length} selected topics (approximately ${perCategory} phrases per topic) — NEVER focus on only one topic! Set each phrase's "topic_label" to match its topic in ${sourceName}.`
+    : `3. Zero duplicates: cover diverse realistic situations within the topic "${input.travel_purpose}" without repeating near-identical sentences.`;
 
-WYMAGANY FORMAT JSON:
+  return `Generate exactly 20 unique, practical phrases for a language course.
+
+COURSE PARAMETERS:
+- Source language (learner's native/interface language): ${sourceName} (${input.source_lang})
+- Target language (language being learned): ${targetName} (${input.target_lang})
+- Proficiency level: ${levelDesc}
+- Selected topics / goals (${selectedCategories.length}): ${selectedCategories.join(", ") || input.travel_purpose}
+- Planned study time: ${studyTimeDesc}
+
+QUALITY RULES (CRITICAL):
+1. Authenticity: every "target_text" must sound like natural native ${targetName} (not a literal word-for-word translation). Every "source_text" must be equally natural in ${sourceName}.
+2. Game-friendly structure: at least 15 of the 20 phrases MUST be complete sentences or multi-word expressions (3 to 9 words) so they work well in Sentence Builder and Gap-Filler games. The remaining 3–5 may be essential 1–2 word expressions.
+${categoryDistributionRule}
+4. Zero duplicates & order by usefulness: never repeat near-identical sentences; start with the most essential everyday phrases within each topic.
+5. "phonetic_transcription": clear, learner-friendly pronunciation guide for ${targetName} (without leading/trailing slashes).
+6. "context": 1 short sentence in ${sourceName} explaining when to use the phrase. NEVER repeat or quote "target_text" inside "context", because "context" is shown as a hint before the learner answers.
+7. "topic_label": a short 1–2 word subtopic label written strictly in ${sourceName} (e.g. equivalent of Greetings, Restaurant, Transport, Shopping, Questions, Help in ${sourceName}) — NEVER use priority labels like "critical" or "high".
+8. "image_prompt": a concrete 1-sentence visual scene description in English depicting the situation, objects, or gestures (e.g. "A friendly traveler pointing at a train departure board in a sunlit station, flat vector illustration"). NEVER mention text, signs with writing, letters, or speech bubbles.
+
+REQUIRED JSON FORMAT:
 {
   "phrases": [
     {
-      "source_text": "naturalny zwrot w języku źródłowym",
-      "target_text": "naturalny zwrot w języku docelowym",
-      "phonetic_transcription": "zapis wymowy bez ukośników",
-      "context": "krótki opis sytuacji użycia w języku źródłowym (bez zdradzania target_text)",
-      "topic_label": "Krótki podtemat po polsku",
+      "source_text": "natural phrase in ${sourceName}",
+      "target_text": "natural phrase in ${targetName}",
+      "phonetic_transcription": "pronunciation guide without slashes",
+      "context": "short usage situation in ${sourceName} (never revealing target_text)",
+      "topic_label": "short subtopic label in ${sourceName}",
       "image_prompt": "Concrete visual scene description in English with no text or speech bubbles"
     }
   ]
@@ -81,8 +100,8 @@ export interface CourseContinuationPromptInput {
 export function buildCourseContinuationPrompt(
   input: CourseContinuationPromptInput
 ): string {
-  const sourceName = getPolishLanguageName(input.source_lang);
-  const targetName = getPolishLanguageName(input.target_lang);
+  const sourceName = getEnglishLanguageName(input.source_lang);
+  const targetName = getEnglishLanguageName(input.target_lang);
   const levelDesc =
     LEVEL_DESCRIPTIONS[input.proficiency_level] ?? input.proficiency_level;
   const count = Math.min(25, Math.max(5, Math.round(input.count)));
@@ -94,38 +113,38 @@ export function buildCourseContinuationPrompt(
           .slice(0, 80)
           .map((p) => `- ${p}`)
           .join("\n")
-      : "(brak)";
+      : "(none)";
 
-  return `Wygeneruj dokładnie ${count} NOWYCH, unikalnych i praktycznych zwrotów jako ciąg dalszy istniejącego kursu językowego.
+  return `Generate exactly ${count} NEW, unique, practical phrases as a continuation of an existing language course.
 
-PARAMETRY KONTYNUACJI:
-- Język źródłowy (ojczysty ucznia): ${sourceName} (${input.source_lang})
-- Język docelowy (nauczany): ${targetName} (${input.target_lang})
-- Wybrany poziom zaawansowania: ${levelDesc}
-- Wybrany temat nowych zwrotów: ${input.topic}
-- Liczba zwrotów do wygenerowania: dokładnie ${count}
+CONTINUATION PARAMETERS:
+- Source language (learner's native/interface language): ${sourceName} (${input.source_lang})
+- Target language (language being learned): ${targetName} (${input.target_lang})
+- Selected proficiency level: ${levelDesc}
+- Selected topic for the new phrases: ${input.topic}
+- Number of phrases to generate: exactly ${count}
 
-ZWROTY JUŻ ISTNIEJĄCE W KURSIE (NIE POWTARZAJ ICH ani ich bliskich wariantów):
+PHRASES ALREADY IN THE COURSE (DO NOT REPEAT THEM OR CLOSE VARIATIONS):
 ${existingList}
 
-ZASADY JAKOŚCI (BARDZO WAŻNE):
-1. ZERO duplikatów: żaden nowy zwrot nie może powtarzać istniejących zwrotów powyżej ani być ich kosmetyczną wariacją.
-2. Autentyczność: każdy zwrot w "target_text" musi brzmieć naturalnie dla rodzimego użytkownika, a "source_text" naturalnie w języku ${sourceName}.
-3. Struktura pod gry językowe: co najmniej ${minMultiWord} z ${count} zwrotów MUSI być pełnymi zdaniami lub wyrażeniami wielowyrazowymi (3–9 słów), aby świetnie działały w rozsypankach i uzupełnianiu luk.
-4. "phonetic_transcription": czytelny zapis wymowy (bez ukośników na początku i końcu).
-5. "context": 1 krótkie zdanie w języku ${sourceName} opisujące sytuację użycia — NIGDY nie powtarzaj w nim "target_text".
-6. "topic_label": krótka polska etykieta podtematu (1–2 słowa).
-7. "image_prompt": konkretny 1-zdaniowy opis scenki wizualnej po angielsku, bez napisów i dymków dialogowych.
+QUALITY RULES (CRITICAL):
+1. ZERO duplicates: none of the new phrases may repeat or closely paraphrase any existing phrase listed above.
+2. Authenticity: every "target_text" must sound natural in ${targetName}, and every "source_text" must sound natural in ${sourceName}.
+3. Game-friendly structure: at least ${minMultiWord} of the ${count} phrases MUST be multi-word sentences or expressions (3–9 words) for Sentence Builder and Gap-Filler games.
+4. "phonetic_transcription": clear pronunciation guide for ${targetName} (without leading/trailing slashes).
+5. "context": 1 short sentence in ${sourceName} describing the usage situation — NEVER repeat "target_text" inside it.
+6. "topic_label": a short 1–2 word subtopic label strictly in ${sourceName}.
+7. "image_prompt": a concrete 1-sentence visual scene description in English, with no text or speech bubbles.
 
-WYMAGANY FORMAT JSON:
+REQUIRED JSON FORMAT:
 {
   "phrases": [
     {
-      "source_text": "naturalny zwrot w języku źródłowym",
-      "target_text": "naturalny zwrot w języku docelowym",
-      "phonetic_transcription": "zapis wymowy bez ukośników",
-      "context": "krótki opis sytuacji użycia w języku źródłowym (bez zdradzania target_text)",
-      "topic_label": "Krótki podtemat po polsku",
+      "source_text": "natural phrase in ${sourceName}",
+      "target_text": "natural phrase in ${targetName}",
+      "phonetic_transcription": "pronunciation guide without slashes",
+      "context": "short usage situation in ${sourceName} (never revealing target_text)",
+      "topic_label": "short subtopic label in ${sourceName}",
       "image_prompt": "Concrete visual scene description in English with no text or speech bubbles"
     }
   ]

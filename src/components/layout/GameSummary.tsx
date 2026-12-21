@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { RotateCcw, Trophy, Volume2, ArrowLeft, Flame } from "lucide-react";
+import { RotateCcw, Trophy, Volume2, ArrowLeft, Flame, Clock } from "lucide-react";
 import { M3Button } from "@/components/ui/M3Button";
 import { speakText } from "@/lib/speech";
 import type { GamePhrase } from "@/lib/gameUtils";
@@ -10,6 +10,8 @@ interface GameSummaryProps {
   totalCount: number;
   correctCount: number;
   bestStreak?: number;
+  elapsedSeconds?: number;
+  sessionPhraseId?: string;
   missedPhrases: GamePhrase[];
   onRetryMissed?: () => void;
   onPlayAgain: () => void;
@@ -17,10 +19,19 @@ interface GameSummaryProps {
   retryMissedLabel?: string;
 }
 
+function formatDuration(seconds: number): string {
+  const s = Math.max(1, Math.round(seconds));
+  if (s < 60) return `${s} s`;
+  const mins = Math.floor(s / 60);
+  const rem = s % 60;
+  return rem > 0 ? `${mins} min ${rem} s` : `${mins} min`;
+}
+
 export function GameSummary({
   totalCount,
   correctCount,
   bestStreak,
+  elapsedSeconds,
   missedPhrases,
   onRetryMissed,
   onPlayAgain,
@@ -67,11 +78,20 @@ export function GameSummary({
             </p>
           </div>
           {typeof bestStreak === "number" && (
-            <div className="col-span-2 sm:col-span-1 rounded-2xl bg-surface-container p-3.5">
+            <div className="rounded-2xl bg-surface-container p-3.5">
               <p className="text-xs text-on-surface-variant">Najlepsza seria</p>
               <p className="text-2xl font-semibold text-tertiary tabular-nums mt-0.5 inline-flex items-center gap-1">
                 <Flame className="w-5 h-5" aria-hidden="true" />
                 {bestStreak}
+              </p>
+            </div>
+          )}
+          {typeof elapsedSeconds === "number" && elapsedSeconds > 0 && (
+            <div className="rounded-2xl bg-surface-container p-3.5">
+              <p className="text-xs text-on-surface-variant">Czas sesji</p>
+              <p className="text-2xl font-semibold text-on-surface tabular-nums mt-0.5 inline-flex items-center gap-1">
+                <Clock className="w-4 h-4 text-primary" aria-hidden="true" />
+                {formatDuration(elapsedSeconds)}
               </p>
             </div>
           )}
