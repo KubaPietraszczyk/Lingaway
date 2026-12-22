@@ -157,8 +157,6 @@ export function HowItWorksShowcase({
   const quizOptions = isPl ? lang.quizOptionsPl : lang.quizOptionsEn;
   const isQuizCorrect = quizPicked === lang.correctIndex;
 
-  const progressHeights = ["16%", "52%", "100%"];
-
   const toggleCat = (idx: number) => {
     setSelectedCats((prev) => {
       if (prev.includes(idx)) {
@@ -207,65 +205,85 @@ export function HowItWorksShowcase({
       {/* Interactive Split Stage */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
         {/* Left: Vertical Timeline Steps (5 cols) */}
-        <div className="lg:col-span-5 relative pl-6 sm:pl-8 space-y-4">
-          {/* Background Vertical Track */}
-          <div
-            aria-hidden="true"
-            className="absolute left-2 sm:left-2.5 top-4 bottom-4 w-0.5 rounded-full bg-outline-variant/40 overflow-hidden"
-          >
-            <div
-              className="w-full bg-primary rounded-full transition-all duration-300 ease-out"
-              style={{ height: progressHeights[activeStep] ?? "16%" }}
-            />
-          </div>
-
+        <div className="lg:col-span-5 flex flex-col">
           {copy.items.map((step, idx) => {
             const isActive = activeStep === idx;
             const isCompleted = idx < activeStep;
+            const isFirst = idx === 0;
+            const isLast = idx === copy.items.length - 1;
             return (
-              <button
+              <div
                 key={step.number}
-                type="button"
-                onClick={() => setActiveStep(idx)}
-                aria-pressed={isActive}
-                className={`relative w-full text-left rounded-3xl border p-5 sm:p-6 transition-all duration-300 cursor-pointer ${
-                  isActive
-                    ? "bg-surface-container-low border-primary/50 shadow-md"
-                    : "bg-surface border-outline-variant/40 hover:bg-surface-container-low/60 opacity-80 hover:opacity-100"
-                }`}
+                className="grid grid-cols-[1.25rem_1fr] gap-3 sm:gap-4"
               >
-                {/* Timeline node dot */}
-                <span
+                {/* Track + Dot column — mathematically centered on each dot */}
+                <div
                   aria-hidden="true"
-                  className={`absolute -left-[22px] sm:-left-[28px] top-7 w-3.5 h-3.5 rounded-full border-2 transition-all duration-300 ${
-                    isActive
-                      ? "bg-primary border-primary scale-125 shadow-[0_0_0_4px_rgba(0,106,96,0.18)]"
-                      : isCompleted
-                        ? "bg-primary border-primary"
-                        : "bg-surface border-outline-variant"
-                  }`}
-                />
-
-                <div className="flex items-start gap-3.5">
+                  className="flex flex-col items-center"
+                >
+                  <div
+                    className={`w-0.5 h-8 transition-colors duration-300 ${
+                      isFirst
+                        ? "bg-transparent"
+                        : idx <= activeStep
+                          ? "bg-primary"
+                          : "bg-outline-variant/40"
+                    }`}
+                  />
                   <span
-                    className={`inline-flex w-10 h-10 rounded-2xl items-center justify-center font-mono text-xs font-bold shrink-0 transition-colors ${
+                    className={`w-3.5 h-3.5 rounded-full border-2 shrink-0 transition-all duration-300 ${
                       isActive
-                        ? "bg-primary text-on-primary"
-                        : "bg-primary-container/70 text-on-primary-container"
+                        ? "bg-primary border-primary scale-125 shadow-[0_0_0_4px_rgba(0,106,96,0.18)]"
+                        : isCompleted
+                          ? "bg-primary border-primary"
+                          : "bg-surface border-outline-variant"
+                    }`}
+                  />
+                  <div
+                    className={`w-0.5 flex-1 transition-colors duration-300 ${
+                      isLast
+                        ? "bg-transparent"
+                        : idx < activeStep
+                          ? "bg-primary"
+                          : "bg-outline-variant/40"
+                    }`}
+                  />
+                </div>
+
+                {/* Card column */}
+                <div className={isLast ? "" : "pb-4"}>
+                  <button
+                    type="button"
+                    onClick={() => setActiveStep(idx)}
+                    aria-pressed={isActive}
+                    className={`w-full text-left rounded-3xl border p-5 sm:p-6 transition-all duration-300 cursor-pointer ${
+                      isActive
+                        ? "bg-surface-container-low border-primary/50 shadow-md"
+                        : "bg-surface border-outline-variant/40 hover:bg-surface-container-low/60 opacity-80 hover:opacity-100"
                     }`}
                   >
-                    {step.number}
-                  </span>
-                  <div className="space-y-1.5 min-w-0">
-                    <h3 className="text-base sm:text-lg font-semibold text-on-surface leading-snug">
-                      {step.title}
-                    </h3>
-                    <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed">
-                      {step.description}
-                    </p>
-                  </div>
+                    <div className="flex items-start gap-3.5">
+                      <span
+                        className={`inline-flex w-10 h-10 rounded-2xl items-center justify-center font-mono text-xs font-bold shrink-0 transition-colors ${
+                          isActive
+                            ? "bg-primary text-on-primary"
+                            : "bg-primary-container/70 text-on-primary-container"
+                        }`}
+                      >
+                        {step.number}
+                      </span>
+                      <div className="space-y-1.5 min-w-0">
+                        <h3 className="text-base sm:text-lg font-semibold text-on-surface leading-snug">
+                          {step.title}
+                        </h3>
+                        <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed">
+                          {step.description}
+                        </p>
+                      </div>
+                    </div>
+                  </button>
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>
@@ -302,7 +320,7 @@ export function HowItWorksShowcase({
 
             {/* STEP 01: Interactive Mini-Configurator */}
             {activeStep === 0 && (
-              <div className="space-y-5">
+              <div key="step-0" className="landing-stage-enter space-y-5">
                 <div className="space-y-2">
                   <p className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
                     {isPl ? "1. Wybierz kierunek podróży" : "1. Pick your destination"}
@@ -407,7 +425,10 @@ export function HowItWorksShowcase({
 
             {/* STEP 02: Live Generated Course Preview (synced with Step 01!) */}
             {activeStep === 1 && (
-              <div className="space-y-4">
+              <div
+                key={`step-1-${lang.code}`}
+                className="landing-stage-enter space-y-4"
+              >
                 <div className="relative rounded-2xl overflow-hidden border border-outline-variant/40 bg-surface">
                   <div className="relative h-36 sm:h-44 w-full">
                     <img
@@ -507,7 +528,10 @@ export function HowItWorksShowcase({
 
             {/* STEP 03: Live Interactive Mini-Quiz (synced with Step 01!) */}
             {activeStep === 2 && (
-              <div className="space-y-4">
+              <div
+                key={`step-2-${lang.code}`}
+                className="landing-stage-enter space-y-4"
+              >
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary-container text-on-secondary-container text-xs font-semibold">
                     <Plane className="w-3.5 h-3.5" aria-hidden="true" />

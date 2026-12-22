@@ -384,49 +384,54 @@ export function FeatureCarousel({
       <div
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
-        className="rounded-3xl bg-surface-container-low border border-outline-variant/40 p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center"
+        className="rounded-3xl bg-surface-container-low border border-outline-variant/40 p-6 sm:p-10 overflow-hidden"
       >
-        {/* Left: Persuasive Marketing Copy */}
-        <div className="lg:col-span-6 space-y-5">
-          <span className="inline-block text-xs font-semibold uppercase tracking-widest text-primary">
-            {activeSlide.eyebrow}
-          </span>
-          <h3 className="text-2xl sm:text-3xl font-semibold text-on-surface leading-snug">
-            {activeSlide.title}
-          </h3>
-          <p className="text-sm sm:text-base text-on-surface-variant leading-relaxed">
-            {activeSlide.description}
-          </p>
+        <div
+          key={activeSlide.id}
+          className="landing-stage-enter grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center"
+        >
+          {/* Left: Persuasive Marketing Copy */}
+          <div className="lg:col-span-6 space-y-5">
+            <span className="inline-block text-xs font-semibold uppercase tracking-widest text-primary">
+              {activeSlide.eyebrow}
+            </span>
+            <h3 className="text-2xl sm:text-3xl font-semibold text-on-surface leading-snug">
+              {activeSlide.title}
+            </h3>
+            <p className="text-sm sm:text-base text-on-surface-variant leading-relaxed">
+              {activeSlide.description}
+            </p>
 
-          <ul className="space-y-2.5 pt-1">
-            {activeSlide.bullets.map((bullet) => (
-              <li
-                key={bullet}
-                className="flex items-start gap-2.5 text-sm text-on-surface"
+            <ul className="space-y-2.5 pt-1">
+              {activeSlide.bullets.map((bullet) => (
+                <li
+                  key={bullet}
+                  className="flex items-start gap-2.5 text-sm text-on-surface"
+                >
+                  <span className="mt-0.5 w-5 h-5 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
+                    <Check className="w-3 h-3" aria-hidden="true" />
+                  </span>
+                  <span>{bullet}</span>
+                </li>
+              ))}
+            </ul>
+
+            <div className="pt-2">
+              <Link
+                href={isSignedIn ? "/main-page" : "/sign-up"}
+                className="m3-state-layer inline-flex items-center gap-2 h-11 px-6 rounded-full bg-primary text-on-primary text-sm font-medium shadow-sm transition-transform hover:-translate-y-0.5"
               >
-                <span className="mt-0.5 w-5 h-5 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center shrink-0">
-                  <Check className="w-3 h-3" aria-hidden="true" />
-                </span>
-                <span>{bullet}</span>
-              </li>
-            ))}
-          </ul>
-
-          <div className="pt-2">
-            <Link
-              href={isSignedIn ? "/main-page" : "/sign-up"}
-              className="m3-state-layer inline-flex items-center gap-2 h-11 px-6 rounded-full bg-primary text-on-primary text-sm font-medium shadow-sm"
-            >
-              {activeSlide.cta}
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            </Link>
+                {activeSlide.cta}
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </Link>
+            </div>
           </div>
-        </div>
 
-        {/* Right: Rich Visual Preview Card */}
-        <div className="lg:col-span-6 flex items-center justify-center">
-          <div className="w-full max-w-md">
-            <SlideVisual slideId={activeSlide.id} locale={locale} />
+          {/* Right: Rich Visual Preview Card */}
+          <div className="lg:col-span-6 flex items-center justify-center">
+            <div className="w-full max-w-md">
+              <SlideVisual slideId={activeSlide.id} locale={locale} />
+            </div>
           </div>
         </div>
       </div>

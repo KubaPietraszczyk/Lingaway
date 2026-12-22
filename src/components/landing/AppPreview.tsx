@@ -157,7 +157,10 @@ export function AppPreview({
       </div>
 
       {/* Body */}
-      <div className="flex-1 p-3.5 sm:p-4 flex flex-col justify-between gap-3 overflow-y-auto no-scrollbar">
+      <div
+        key={activeTab}
+        className="landing-stage-enter flex-1 p-3.5 sm:p-4 flex flex-col justify-between gap-3 overflow-y-auto no-scrollbar"
+      >
         {activeTab === "course" && (
           <>
             <div className="flex items-center justify-between gap-2">
