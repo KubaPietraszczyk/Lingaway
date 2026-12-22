@@ -19,6 +19,7 @@ import {
   findLanguage,
   getPolishLanguageName,
 } from "@/lib/languages";
+import { listAllOfflineCourses } from "@/lib/offlineStore";
 import { AppShell } from "./layout/AppShell";
 import { M3Button } from "./ui/M3Button";
 import { UserAvatar } from "./ui/UserAvatar";
@@ -230,47 +231,74 @@ const MainPage = () => {
   }>({ count: 0, missedCount: 0, staleCount: 0 });
 
   useEffect(() => {
+    const mapRawCourses = (data: RawCourse[]): CourseItem[] =>
+      data.map((course: RawCourse) => {
+        const languages = extractLanguagesFromCourse(course);
+        const stats = calculateCourseStats(course);
+        const sourcePl = getPolishLanguageName(languages.sourceLanguage);
+        const targetPl = getPolishLanguageName(languages.targetLanguage);
+        return {
+          id: course.id,
+          title: course.title || `${sourcePl} → ${targetPl}`,
+          description: course.description || "Spersonalizowany kurs językowy",
+          sourceLanguage: sourcePl,
+          targetLanguage: targetPl,
+          targetLanguageCode:
+            course.targetLanguageCode ??
+            findLanguage(languages.targetLanguage)?.code ??
+            null,
+          targetFlag: getLanguageFlag(languages.targetLanguage, 44),
+          progress: stats.progress,
+          phrases: stats.phrases,
+        };
+      });
+
+    const loadOfflineFallback = (): CourseItem[] => {
+      const offline = listAllOfflineCourses();
+      return mapRawCourses(
+        offline.map((c) => ({
+          id: c.id,
+          title: c.title,
+          description: c.description,
+          progress: c.progress,
+          targetLanguageCode:
+            c.targetLanguageCode ?? c.phrases[0]?.language_code ?? null,
+          _count: { phrases: c.phrases.length },
+        }))
+      );
+    };
+
+    const isOnline = typeof navigator === "undefined" ? true : navigator.onLine;
+
     const fetchCourses = async () => {
+      if (!isOnline) {
+        setCourses(loadOfflineFallback());
+        setCoursesLoading(false);
+        return;
+      }
+
       try {
         const response = await fetch("/api/courses");
         if (response.ok) {
           const data = await response.json();
           if (Array.isArray(data) && data.length > 0) {
-            const formatted: CourseItem[] = data.map((course: RawCourse) => {
-              const languages = extractLanguagesFromCourse(course);
-              const stats = calculateCourseStats(course);
-              const sourcePl = getPolishLanguageName(languages.sourceLanguage);
-              const targetPl = getPolishLanguageName(languages.targetLanguage);
-              return {
-                id: course.id,
-                title: course.title || `${sourcePl} → ${targetPl}`,
-                description: course.description || "Spersonalizowany kurs językowy",
-                sourceLanguage: sourcePl,
-                targetLanguage: targetPl,
-                targetLanguageCode:
-                  course.targetLanguageCode ??
-                  findLanguage(languages.targetLanguage)?.code ??
-                  null,
-                targetFlag: getLanguageFlag(languages.targetLanguage, 44),
-                progress: stats.progress,
-                phrases: stats.phrases,
-              };
-            });
-            setCourses(formatted);
+            setCourses(mapRawCourses(data));
           } else {
             setCourses([]);
           }
         } else {
-          setCourses([]);
+          setCourses(loadOfflineFallback());
         }
       } catch (error) {
         console.error("Error fetching courses:", error);
-        setCourses([]);
+        setCourses(loadOfflineFallback());
       } finally {
         setCoursesLoading(false);
       }
     };
     fetchCourses();
+
+    if (!isOnline) return;
 
     // Fetch planned trip, due reminders, and difficult phrases count in parallel
     void (async () => {

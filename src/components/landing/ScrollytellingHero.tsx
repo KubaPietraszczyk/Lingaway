@@ -287,7 +287,7 @@ export function ScrollytellingHero({
   // Detect mobile viewport, prefers-reduced-motion, and ?calibrate=1
   useEffect(() => {
     const checkMode = () => {
-      const isNarrow = window.innerWidth < 768;
+      const isNarrow = window.innerWidth < 1024;
       const prefersReduced = window.matchMedia(
         "(prefers-reduced-motion: reduce)"
       ).matches;
@@ -604,7 +604,7 @@ export function ScrollytellingHero({
         id="preview"
         className="pt-24 pb-12 px-4 sm:px-6 bg-gradient-to-b from-primary-container/30 via-surface to-surface"
       >
-        <div className="max-w-xl mx-auto flex flex-col gap-6 text-center">
+        <div className="max-w-2xl mx-auto flex flex-col gap-6 text-center">
           <span className="inline-flex self-center items-center gap-1.5 px-3.5 py-1 rounded-full bg-primary-container text-on-primary-container text-xs font-semibold">
             {copy.hero.mobileTag}
           </span>
@@ -623,7 +623,7 @@ export function ScrollytellingHero({
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
           </div>
-          <div className="mt-2 h-[340px] text-left">
+          <div className="mt-2 h-[360px] sm:h-[420px] text-left">
             <AppPreview
               locale={locale}
               copy={copy.preview}

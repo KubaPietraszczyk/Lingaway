@@ -34,6 +34,10 @@ import { UserAvatar } from "./ui/UserAvatar";
 import { useSnackbar } from "./ui/SnackbarProvider";
 import { useUserProfile } from "./providers/UserProfileProvider";
 import { SUPPORTED_LANGUAGES } from "@/lib/languages";
+import {
+  clearAllOfflineCaches,
+  removeCourseOffline,
+} from "@/lib/offlineStore";
 
 type ProfileTab = "overview" | "settings" | "appearance";
 type Theme = "system" | "light" | "dark";
@@ -334,11 +338,6 @@ const Profile: React.FC = () => {
 
   useEffect(() => {
     const fetchStats = async () => {
-      if (!isLoaded) return;
-      if (!user?.id) {
-        setStatsLoading(false);
-        return;
-      }
       try {
         const statsResponse = await fetch("/api/user/stats", {
           method: "GET",
@@ -354,15 +353,16 @@ const Profile: React.FC = () => {
       }
     };
     fetchStats();
-  }, [user?.id, isLoaded]);
+  }, [user?.id]);
 
   useEffect(() => {
+    setOfflineCourses(readOfflineCacheEntries());
     const fetchProfileSettings = async () => {
-      if (!isLoaded || !user?.id) return;
-      setFirstNameInput(user.firstName ?? "");
-      setLastNameInput(user.lastName ?? "");
+      if (user) {
+        setFirstNameInput(user.firstName ?? "");
+        setLastNameInput(user.lastName ?? "");
+      }
 
-      setOfflineCourses(readOfflineCacheEntries());
       try {
         const [res, remRes, storageRes] = await Promise.all([
           fetch("/api/user/profile", { cache: "no-store" }),
@@ -584,26 +584,24 @@ const Profile: React.FC = () => {
     }).catch(() => {});
   };
 
-  const handleRemoveOfflineCourse = (storageKey: string) => {
+  const handleRemoveOfflineCourse = async (storageKey: string) => {
     try {
-      localStorage.removeItem(storageKey);
+      const courseId = storageKey.replace(/^course_offline_cache_/, "");
+      await removeCourseOffline(courseId);
       setOfflineCourses((prev) =>
         prev.filter((item) => item.storageKey !== storageKey)
       );
-      showSnackbar("Usunięto kurs z pamięci offline urządzenia.", "success");
+      showSnackbar("Usunięto kurs oraz jego audio i grafiki z pamięci offline.", "success");
     } catch {
       showSnackbar("Nie udało się usunąć wpisu offline.", "error");
     }
   };
 
-  const handleClearAllOfflineCache = () => {
+  const handleClearAllOfflineCache = async () => {
     try {
-      for (const item of offlineCourses) {
-        localStorage.removeItem(item.storageKey);
-      }
-      localStorage.removeItem("userOnboardingData");
+      await clearAllOfflineCaches();
       setOfflineCourses([]);
-      showSnackbar("Wyczyszczono całą pamięć offline urządzenia.", "success");
+      showSnackbar("Wyczyszczono całą pamięć offline (kursy, audio i grafiki).", "success");
     } catch {
       showSnackbar("Nie udało się wyczyścić pamięci offline.", "error");
     }

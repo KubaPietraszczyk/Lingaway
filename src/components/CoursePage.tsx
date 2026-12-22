@@ -31,6 +31,13 @@ import { M3Button } from "./ui/M3Button";
 import { useSnackbar } from "./ui/SnackbarProvider";
 import { resolveSpeechLang, speakText, stopSpeaking } from "@/lib/speech";
 import { getCountryCodeForLanguage } from "@/lib/languages";
+import {
+  enqueueOfflinePractice,
+  isCourseSavedOffline,
+  loadCourseOffline,
+  removeCourseOffline,
+  saveCourseFullyOffline,
+} from "@/lib/offlineStore";
 
 interface Phrase {
   phrase_id: string;
@@ -84,39 +91,6 @@ function formatTopicLabel(label?: string): string | null {
   return PRIORITY_LABELS[key] ?? label;
 }
 
-const OFFLINE_CACHE_KEY = "course_offline_cache";
-
-const saveToOfflineCache = async (courseData: CourseData, courseId: string) => {
-  try {
-    const offlineData = {
-      courseId,
-      courseData,
-      timestamp: Date.now(),
-    };
-
-    localStorage.setItem(`${OFFLINE_CACHE_KEY}_${courseId}`, JSON.stringify(offlineData));
-    return true;
-  } catch (error) {
-    console.error("Błąd podczas zapisywania do cache:", error);
-    return false;
-  }
-};
-
-const loadFromOfflineCache = (courseId: string): CourseData | null => {
-  try {
-    const cachedData = localStorage.getItem(`${OFFLINE_CACHE_KEY}_${courseId}`);
-    if (!cachedData) return null;
-    const parsed = JSON.parse(cachedData);
-    return parsed.courseData ?? null;
-  } catch {
-    return null;
-  }
-};
-
-const isOfflineDataAvailable = (courseId: string): boolean =>
-  typeof window !== "undefined" &&
-  localStorage.getItem(`${OFFLINE_CACHE_KEY}_${courseId}`) !== null;
-
 const CoursePage: React.FC<CoursePageProps> = ({
   courseId,
   courseName: propCourseName,
@@ -140,6 +114,7 @@ const CoursePage: React.FC<CoursePageProps> = ({
   const [expandedPhrases, setExpandedPhrases] = useState<Set<string>>(new Set());
   const [isOfflineMode, setIsOfflineMode] = useState(false);
   const [isSavingForOffline, setIsSavingForOffline] = useState(false);
+  const [offlineSaveLabel, setOfflineSaveLabel] = useState<string>("");
   const [offlineDataSaved, setOfflineDataSaved] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState<PhraseFilter>("all");
@@ -209,11 +184,7 @@ const CoursePage: React.FC<CoursePageProps> = ({
       if (!response.ok) {
         throw new Error("Nie udało się usunąć kursu.");
       }
-      try {
-        localStorage.removeItem(`${OFFLINE_CACHE_KEY}_${courseId}`);
-      } catch {
-        // Ignore storage errors
-      }
+      await removeCourseOffline(courseId);
       showSnackbar("Kurs został usunięty.", "success");
       router.push("/main-page");
     } catch (err) {
@@ -238,10 +209,11 @@ const CoursePage: React.FC<CoursePageProps> = ({
     setError(null);
 
     if (!navigator.onLine || isOfflineMode) {
-      const cached = loadFromOfflineCache(courseId);
+      const cached = loadCourseOffline(courseId);
       if (cached) {
-        setCourseData(cached);
+        setCourseData(cached as CourseData);
         setIsOfflineMode(true);
+        setOfflineDataSaved(true);
         setLoading(false);
         return;
       }
@@ -251,8 +223,6 @@ const CoursePage: React.FC<CoursePageProps> = ({
         return;
       }
     }
-
-    if (!user?.id) return;
 
     try {
       const response = await fetch(`/api/courses/${courseId}`);
@@ -269,12 +239,13 @@ const CoursePage: React.FC<CoursePageProps> = ({
         phrases: data.phrases,
         progress: data.course.progress,
       });
-      setOfflineDataSaved(isOfflineDataAvailable(courseId));
+      setOfflineDataSaved(isCourseSavedOffline(courseId));
     } catch (err) {
-      const cached = loadFromOfflineCache(courseId);
+      const cached = loadCourseOffline(courseId);
       if (cached) {
-        setCourseData(cached);
+        setCourseData(cached as CourseData);
         setIsOfflineMode(true);
+        setOfflineDataSaved(true);
         showSnackbar("Używasz zapisanej wersji offline tego kursu.", "default");
       } else {
         setError(err instanceof Error ? err.message : "Wystąpił nieoczekiwany błąd.");
@@ -286,6 +257,33 @@ const CoursePage: React.FC<CoursePageProps> = ({
 
   const updatePhraseProgress = useCallback(
     async (phraseId: string, correct: boolean = true) => {
+      // Optimistically update local UI
+      setCourseData((prev) => {
+        if (!prev) return prev;
+        const updatedPhrases = prev.phrases.map((phrase) =>
+          phrase.phrase_id === phraseId
+            ? {
+                ...phrase,
+                practiced: true,
+                correct,
+                last_practiced_at: new Date().toISOString(),
+              }
+            : phrase
+        );
+        return {
+          ...prev,
+          phrases: updatedPhrases,
+          progress: calculateProgress(updatedPhrases),
+        };
+      });
+
+      if (!navigator.onLine) {
+        enqueueOfflinePractice(phraseId, correct, 5);
+        showSnackbar("Zapisano postęp offline (zsynchronizuje się online).", "success");
+        propOnMarkAsPracticed?.(phraseId, correct);
+        return;
+      }
+
       try {
         const response = await fetch(`/api/phrases/${phraseId}/practice`, {
           method: "POST",
@@ -297,33 +295,14 @@ const CoursePage: React.FC<CoursePageProps> = ({
           throw new Error("Nie udało się zaktualizować postępu");
         }
 
-        setCourseData((prev) => {
-          if (!prev) return prev;
-          const updatedPhrases = prev.phrases.map((phrase) =>
-            phrase.phrase_id === phraseId
-              ? {
-                  ...phrase,
-                  practiced: true,
-                  correct,
-                  last_practiced_at: new Date().toISOString(),
-                }
-              : phrase
-          );
-          return {
-            ...prev,
-            phrases: updatedPhrases,
-            progress: calculateProgress(updatedPhrases),
-          };
-        });
-
         showSnackbar(
           correct ? "Oznaczono jako opanowane!" : "Zapisano do powtórki.",
           correct ? "success" : "default"
         );
         propOnMarkAsPracticed?.(phraseId, correct);
-      } catch (err) {
-        console.error("Error updating phrase progress:", err);
-        showSnackbar("Nie udało się zaktualizować postępu frazy.", "error");
+      } catch {
+        enqueueOfflinePractice(phraseId, correct, 5);
+        showSnackbar("Zapisano postęp offline (zsynchronizuje się online).", "default");
       }
     },
     [propOnMarkAsPracticed, calculateProgress, showSnackbar]
@@ -341,15 +320,10 @@ const CoursePage: React.FC<CoursePageProps> = ({
   }, []);
 
   useEffect(() => {
-    if (user === undefined) return;
-    if (courseId && user?.id) {
-      fetchCourseData();
+    if (courseId) {
+      void fetchCourseData();
     }
-  }, [fetchCourseData, courseId, user]);
-
-  useEffect(() => {
-    setLoading(true);
-  }, [courseId]);
+  }, [fetchCourseData, courseId]);
 
   const toggleTranslation = useCallback((phraseId: string) => {
     setExpandedPhrases((prev) => {
@@ -387,17 +361,32 @@ const CoursePage: React.FC<CoursePageProps> = ({
   );
 
   const handleSaveForOffline = useCallback(async () => {
-    if (!courseData || !courseId) return;
+    if (!courseData || !courseId || isSavingForOffline) return;
     setIsSavingForOffline(true);
-    const success = await saveToOfflineCache(courseData, courseId);
-    if (success) {
+    setOfflineSaveLabel("Przygotowywanie...");
+    const result = await saveCourseFullyOffline(
+      courseData,
+      courseId,
+      ({ done, total, stage }) => {
+        if (stage === "audio") {
+          setOfflineSaveLabel(`Pobieranie audio (${done}/${total})...`);
+        } else if (stage === "media") {
+          setOfflineSaveLabel("Zapisywanie grafik i gier...");
+        }
+      }
+    );
+    if (result.ok) {
       setOfflineDataSaved(true);
-      showSnackbar("Kurs został zapisany do trybu offline.", "success");
+      showSnackbar(
+        `Zapisano offline (${result.cachedAudioCount} nagrań audio, ${result.cachedImageCount} grafik).`,
+        "success"
+      );
     } else {
       showSnackbar("Nie udało się zapisać kursu offline.", "error");
     }
+    setOfflineSaveLabel("");
     setIsSavingForOffline(false);
-  }, [courseData, courseId, showSnackbar]);
+  }, [courseData, courseId, isSavingForOffline, showSnackbar]);
 
   const courseName = propCourseName || courseData?.title || "Kurs językowy";
   const progress = propProgress ?? courseData?.progress ?? 0;
@@ -593,7 +582,7 @@ const CoursePage: React.FC<CoursePageProps> = ({
                       <Download className="w-4 h-4" aria-hidden="true" />
                     )}
                     {isSavingForOffline
-                      ? "Zapisywanie..."
+                      ? offlineSaveLabel || "Zapisywanie..."
                       : offlineDataSaved
                       ? "Zapisano offline"
                       : "Zapisz offline"}

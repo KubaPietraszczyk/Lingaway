@@ -1,5 +1,10 @@
 // Shared utilities for Lingaway language-learning games
 
+import {
+  enqueueOfflinePractice,
+  loadCourseOffline,
+} from "./offlineStore";
+
 export interface GamePhrase {
   phrase_id: string;
   phrase_text: string;
@@ -90,6 +95,33 @@ export function resetPracticeTimer(): void {
   lastPracticeTimestamp = Date.now();
 }
 
+export async function fetchCoursePhrasesWithOfflineFallback(
+  courseId: string
+): Promise<{ phrases: GamePhrase[]; isOffline: boolean }> {
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    const cached = loadCourseOffline(courseId);
+    if (cached && cached.phrases.length > 0) {
+      return { phrases: cached.phrases as GamePhrase[], isOffline: true };
+    }
+    throw new Error("Brak połączenia i brak zapisanej wersji offline kursu.");
+  }
+
+  try {
+    const response = await fetch(`/api/courses/${courseId}`);
+    if (!response.ok) {
+      throw new Error("Nie udało się pobrać danych kursu");
+    }
+    const data = await response.json();
+    return { phrases: (data.phrases || []) as GamePhrase[], isOffline: false };
+  } catch (err) {
+    const cached = loadCourseOffline(courseId);
+    if (cached && cached.phrases.length > 0) {
+      return { phrases: cached.phrases as GamePhrase[], isOffline: true };
+    }
+    throw err;
+  }
+}
+
 export async function recordPhrasePractice(
   phraseId: string,
   correct: boolean,
@@ -102,8 +134,13 @@ export async function recordPhrasePractice(
       : Math.min(60, Math.max(2, Math.round((now - lastPracticeTimestamp) / 1000)));
   lastPracticeTimestamp = now;
 
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    enqueueOfflinePractice(phraseId, correct, computedElapsed);
+    return;
+  }
+
   try {
-    await Promise.all([
+    const [practiceRes] = await Promise.all([
       fetch(`/api/phrases/${phraseId}/practice`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -119,8 +156,12 @@ export async function recordPhrasePractice(
         }),
       }),
     ]);
-  } catch (err) {
-    console.error("Error saving phrase practice:", err);
+
+    if (!practiceRes.ok) {
+      enqueueOfflinePractice(phraseId, correct, computedElapsed);
+    }
+  } catch {
+    enqueueOfflinePractice(phraseId, correct, computedElapsed);
   }
 }
 

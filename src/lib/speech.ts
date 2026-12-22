@@ -1,11 +1,18 @@
 // lib/speech.ts
-// Neural TTS via /api/tts (Replicate minimax/speech-02-turbo, cached on disk)
-// with automatic fallback to browser Web Speech API (window.speechSynthesis).
+// Neural TTS via /api/tts (Replicate minimax/speech-2.8-turbo, cached on disk & Cache API)
+// Plays cached MiniMax MP3s 100% offline, with automatic fallback to Web Speech API.
 
 import { getSpeechLocaleForLanguage } from "./languages";
+import {
+  MEDIA_CACHE_NAME,
+  buildTtsCacheKey,
+  getPersistedTtsUrl,
+  savePersistedTtsUrl,
+} from "./offlineStore";
 
 const clientAudioCache = new Map<string, string>();
 let activeAudio: HTMLAudioElement | null = null;
+let activeObjectUrl: string | null = null;
 let playbackToken = 0;
 
 export function resolveSpeechLang(lang?: string | null): string {
@@ -27,6 +34,11 @@ export function stopSpeaking(): void {
     activeAudio.pause();
     activeAudio.currentTime = 0;
     activeAudio = null;
+  }
+
+  if (activeObjectUrl) {
+    URL.revokeObjectURL(activeObjectUrl);
+    activeObjectUrl = null;
   }
 
   if (isSpeechSynthesisSupported()) {
@@ -70,6 +82,42 @@ function speakWithWebSpeech(
   return true;
 }
 
+async function resolvePlayableSrc(url: string): Promise<{
+  src: string;
+  isBlob: boolean;
+}> {
+  // Prefer direct Cache API match so offline playback works even without SW control
+  if (typeof window !== "undefined" && "caches" in window) {
+    try {
+      const cache = await caches.open(MEDIA_CACHE_NAME);
+      const cached = await cache.match(url);
+      if (cached) {
+        const blob = await cached.blob();
+        return { src: URL.createObjectURL(blob), isBlob: true };
+      }
+    } catch {
+      // Fall back to direct URL
+    }
+  }
+  return { src: url, isBlob: false };
+}
+
+async function cacheAudioInBackground(url: string): Promise<void> {
+  if (typeof window === "undefined" || !("caches" in window)) return;
+  try {
+    const cache = await caches.open(MEDIA_CACHE_NAME);
+    const existing = await cache.match(url);
+    if (!existing) {
+      const res = await fetch(url, { credentials: "same-origin" });
+      if (res.ok) {
+        await cache.put(url, res);
+      }
+    }
+  } catch {
+    // Best-effort background caching
+  }
+}
+
 async function playAudioUrl(
   url: string,
   rate: number,
@@ -79,23 +127,36 @@ async function playAudioUrl(
     return false;
   }
 
-  const audio = new Audio(url);
+  const { src, isBlob } = await resolvePlayableSrc(url);
+  if (token !== playbackToken) {
+    if (isBlob) URL.revokeObjectURL(src);
+    return false;
+  }
+
+  const audio = new Audio(src);
   audio.playbackRate = rate;
   activeAudio = audio;
+  if (isBlob) {
+    activeObjectUrl = src;
+  }
 
-  audio.onended = () => {
+  const cleanup = () => {
     if (activeAudio === audio) {
       activeAudio = null;
     }
+    if (isBlob && activeObjectUrl === src) {
+      URL.revokeObjectURL(src);
+      activeObjectUrl = null;
+    }
   };
+
+  audio.onended = cleanup;
 
   try {
     await audio.play();
     return true;
   } catch {
-    if (activeAudio === audio) {
-      activeAudio = null;
-    }
+    cleanup();
     return false;
   }
 }
@@ -116,16 +177,23 @@ export function speakText(
   stopSpeaking();
   const currentToken = playbackToken;
 
-  const cacheKey = `${(lang ?? "auto").toLowerCase()}::${trimmed}`;
-  const cachedUrl = clientAudioCache.get(cacheKey);
+  const cacheKey = buildTtsCacheKey(trimmed, lang);
+  const cachedUrl =
+    clientAudioCache.get(cacheKey) ?? getPersistedTtsUrl(trimmed, lang);
 
   if (cachedUrl) {
+    clientAudioCache.set(cacheKey, cachedUrl);
     void playAudioUrl(cachedUrl, clampedRate, currentToken).then((played) => {
       if (!played && currentToken === playbackToken) {
         speakWithWebSpeech(trimmed, lang, clampedRate);
       }
     });
     return true;
+  }
+
+  // If offline and not in cache, immediately fall back to Web Speech API
+  if (!navigator.onLine) {
+    return speakWithWebSpeech(trimmed, lang, clampedRate);
   }
 
   // Fetch (or generate + cache) neural TTS from /api/tts, with Web Speech fallback
@@ -143,6 +211,8 @@ export function speakText(
         const data = (await response.json()) as { audioUrl?: string };
         if (data.audioUrl) {
           clientAudioCache.set(cacheKey, data.audioUrl);
+          savePersistedTtsUrl(trimmed, lang, data.audioUrl);
+          void cacheAudioInBackground(data.audioUrl);
           const played = await playAudioUrl(
             data.audioUrl,
             clampedRate,

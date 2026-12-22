@@ -55,8 +55,30 @@ export function LandingPage() {
   const { isSignedIn } = useAuth();
   const [locale, setLocale] = useState<LandingLocale>("pl");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [overHero, setOverHero] = useState(true);
   const belowFoldRef = useRef<HTMLDivElement>(null);
   const copy = LANDING_COPY[locale];
+
+  useEffect(() => {
+    const handleScroll = () => {
+      const below = belowFoldRef.current;
+      if (!below) return;
+      // On desktop ScrollytellingHero (>=1024px), stay in dark-glass mode until light M3 sections reach navbar
+      const isNarrow = window.innerWidth < 1024;
+      if (isNarrow) {
+        setOverHero(false);
+        return;
+      }
+      setOverHero(below.getBoundingClientRect().top > 64);
+    };
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    window.addEventListener("resize", handleScroll);
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      window.removeEventListener("resize", handleScroll);
+    };
+  }, []);
 
   useEffect(() => {
     document.documentElement.classList.add("no-scrollbar");
@@ -122,9 +144,15 @@ export function LandingPage() {
   }, []);
 
   return (
-    <div className="min-h-dvh bg-surface text-on-surface flex flex-col">
-      {/* Sticky M3 Navbar */}
-      <header className="fixed top-0 inset-x-0 z-40 bg-surface/40 backdrop-blur-xl border-b border-outline-variant/20 transition-colors">
+    <div className="min-h-dvh bg-surface text-on-surface flex flex-col overflow-x-clip">
+      {/* Sticky Adaptive Glass Navbar */}
+      <header
+        className={`fixed top-0 inset-x-0 z-40 transition-all duration-300 ${
+          overHero
+            ? "bg-black/20 backdrop-blur-md border-b border-white/10 text-white"
+            : "bg-surface/85 backdrop-blur-xl border-b border-outline-variant/30 text-on-surface"
+        }`}
+      >
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <Link
             href="/"
@@ -133,40 +161,59 @@ export function LandingPage() {
             <span className="w-9 h-9 rounded-xl bg-primary text-on-primary flex items-center justify-center font-bold text-base shadow-sm">
               L
             </span>
-            <span className="text-base font-semibold tracking-tight text-on-surface">
+            <span
+              className={`text-base font-semibold tracking-tight transition-colors ${
+                overHero ? "text-white" : "text-on-surface"
+              }`}
+            >
               Lingaway
             </span>
           </Link>
 
           <nav
             aria-label="Nawigacja strony"
-            className="hidden md:flex items-center gap-6 text-sm font-medium text-on-surface-variant"
+            className={`hidden lg:flex items-center gap-6 text-sm font-medium whitespace-nowrap transition-colors ${
+              overHero ? "text-white/80" : "text-on-surface-variant"
+            }`}
           >
             <a
               href="#preview"
-              className="hover:text-on-surface transition-colors"
+              className={`transition-colors ${
+                overHero ? "hover:text-white" : "hover:text-on-surface"
+              }`}
             >
               {copy.nav.preview}
             </a>
             <a
               href="#features"
-              className="hover:text-on-surface transition-colors"
+              className={`transition-colors ${
+                overHero ? "hover:text-white" : "hover:text-on-surface"
+              }`}
             >
               {copy.nav.features}
             </a>
             <a
               href="#scenarios"
-              className="hover:text-on-surface transition-colors"
+              className={`transition-colors ${
+                overHero ? "hover:text-white" : "hover:text-on-surface"
+              }`}
             >
               {copy.nav.scenarios}
             </a>
             <a
               href="#how-it-works"
-              className="hover:text-on-surface transition-colors"
+              className={`transition-colors ${
+                overHero ? "hover:text-white" : "hover:text-on-surface"
+              }`}
             >
               {copy.nav.howItWorks}
             </a>
-            <a href="#faq" className="hover:text-on-surface transition-colors">
+            <a
+              href="#faq"
+              className={`transition-colors ${
+                overHero ? "hover:text-white" : "hover:text-on-surface"
+              }`}
+            >
               {copy.nav.faq}
             </a>
           </nav>
@@ -176,7 +223,11 @@ export function LandingPage() {
             <div
               role="group"
               aria-label="Language switcher"
-              className="inline-flex items-center rounded-full bg-surface-container-low border border-outline-variant/50 p-0.5 text-xs font-semibold"
+              className={`inline-flex items-center rounded-full border p-0.5 text-xs font-semibold transition-colors ${
+                overHero
+                  ? "bg-white/10 border-white/20"
+                  : "bg-surface-container-low border-outline-variant/50"
+              }`}
             >
               {(["pl", "en"] as const).map((lang) => {
                 const active = locale === lang;
@@ -189,7 +240,9 @@ export function LandingPage() {
                     className={`px-2.5 py-1 rounded-full uppercase transition-colors cursor-pointer ${
                       active
                         ? "bg-primary text-on-primary"
-                        : "text-on-surface-variant hover:text-on-surface"
+                        : overHero
+                          ? "text-white/75 hover:text-white"
+                          : "text-on-surface-variant hover:text-on-surface"
                     }`}
                   >
                     {lang}
@@ -201,7 +254,7 @@ export function LandingPage() {
             {isSignedIn ? (
               <Link
                 href="/main-page"
-                className="m3-state-layer inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-primary text-on-primary text-xs sm:text-sm font-medium shadow-sm"
+                className="m3-state-layer inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-primary text-on-primary text-xs sm:text-sm font-medium shadow-sm whitespace-nowrap shrink-0"
               >
                 <span>{copy.nav.openApp}</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -210,13 +263,17 @@ export function LandingPage() {
               <>
                 <Link
                   href="/sign-in"
-                  className="hidden sm:inline-flex items-center h-9 px-3.5 rounded-full text-sm font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors"
+                  className={`hidden sm:inline-flex items-center h-9 px-3.5 rounded-full text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
+                    overHero
+                      ? "text-white/85 hover:text-white hover:bg-white/10"
+                      : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high"
+                  }`}
                 >
                   {copy.nav.signIn}
                 </Link>
                 <Link
                   href="/sign-up"
-                  className="m3-state-layer inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-primary text-on-primary text-xs sm:text-sm font-medium shadow-sm"
+                  className="m3-state-layer inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-primary text-on-primary text-xs sm:text-sm font-medium shadow-sm whitespace-nowrap shrink-0"
                 >
                   <span>{copy.nav.getStarted}</span>
                   <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />

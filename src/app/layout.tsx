@@ -5,6 +5,7 @@ import "./globals.css";
 import { Poppins } from "next/font/google";
 import { SnackbarProvider } from "@/components/ui/SnackbarProvider";
 import { UserProfileProvider } from "@/components/providers/UserProfileProvider";
+import { OfflineSyncProvider } from "@/components/providers/OfflineSyncProvider";
 
 const poppins = Poppins({
   subsets: ["latin"],
@@ -47,7 +48,9 @@ export default function RootLayout({
             Przejdź do treści
           </a>
           <SnackbarProvider>
-            <UserProfileProvider>{children}</UserProfileProvider>
+            <OfflineSyncProvider>
+              <UserProfileProvider>{children}</UserProfileProvider>
+            </OfflineSyncProvider>
           </SnackbarProvider>
         </body>
       </html>

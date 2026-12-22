@@ -6,7 +6,11 @@ import { useUser } from "@clerk/nextjs";
 import Flashcards from "@/components/Flashcards";
 import { GameShell } from "@/components/layout/GameShell";
 import { M3Button } from "@/components/ui/M3Button";
-import { recordPhrasePractice, type GamePhrase } from "@/lib/gameUtils";
+import {
+  fetchCoursePhrasesWithOfflineFallback,
+  recordPhrasePractice,
+  type GamePhrase,
+} from "@/lib/gameUtils";
 
 export default function FlashcardsPage() {
   const params = useParams();
@@ -19,19 +23,15 @@ export default function FlashcardsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const fetchCourseData = useCallback(async () => {
-    if (!user?.id || !courseId) return;
+    if (!courseId) return;
 
     setLoading(true);
     setError(null);
 
     try {
-      const response = await fetch(`/api/courses/${courseId}`);
-      if (!response.ok) {
-        throw new Error("Nie udało się pobrać danych kursu");
-      }
-
-      const data = await response.json();
-      setPhrases(data.phrases || []);
+      const { phrases: coursePhrases } =
+        await fetchCoursePhrasesWithOfflineFallback(courseId);
+      setPhrases(coursePhrases);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Wystąpił nieoczekiwany błąd"

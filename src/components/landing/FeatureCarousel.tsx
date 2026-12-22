@@ -356,7 +356,7 @@ export function FeatureCarousel({
       </div>
 
       {/* Clickable Feature Pills */}
-      <div className="flex gap-2 overflow-x-auto no-scrollbar pb-4 mb-4">
+      <div className="flex flex-wrap gap-2 pb-4 mb-4">
         {copy.slides.map((slide, idx) => {
           const isActive = idx === activeIndex;
           return (

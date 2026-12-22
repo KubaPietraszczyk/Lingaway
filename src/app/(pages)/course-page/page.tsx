@@ -9,6 +9,7 @@ import { ArrowRight, BookOpen, Plus, Search } from "lucide-react";
 import CoursePage from "@/components/CoursePage";
 import { AppShell } from "@/components/layout/AppShell";
 import { SUPPORTED_LANGUAGES, findLanguage } from "@/lib/languages";
+import { listAllOfflineCourses } from "@/lib/offlineStore";
 
 interface CourseSummary {
   id: string;
@@ -59,8 +60,22 @@ const CoursesDirectoryContent = () => {
 
   useEffect(() => {
     if (explicitCourseId) return;
-    if (!isLoaded) return;
-    if (!user?.id) {
+
+    const loadOfflineFallback = (): CourseSummary[] =>
+      listAllOfflineCourses().map((c) => ({
+        id: c.id,
+        title: c.title,
+        description: c.description ?? null,
+        progress: c.progress,
+        targetLanguageCode:
+          c.targetLanguageCode ?? c.phrases[0]?.language_code ?? null,
+        _count: { phrases: c.phrases.length },
+        phraseCount: c.phrases.length,
+      }));
+
+    const isOnline = typeof navigator === "undefined" ? true : navigator.onLine;
+    if (!isOnline) {
+      setCourses(loadOfflineFallback());
       setLoading(false);
       return;
     }
@@ -71,16 +86,19 @@ const CoursesDirectoryContent = () => {
         if (res.ok) {
           const data = await res.json();
           setCourses(Array.isArray(data) ? data : []);
+        } else {
+          setCourses(loadOfflineFallback());
         }
       } catch (err) {
         console.error("Error fetching courses:", err);
+        setCourses(loadOfflineFallback());
       } finally {
         setLoading(false);
       }
     };
 
     fetchCourses();
-  }, [explicitCourseId, isLoaded, user?.id]);
+  }, [explicitCourseId, user?.id]);
 
   const availableLanguages = useMemo(() => {
     const map = new Map<string, { code: string; polishName: string; flagEmoji: string }>();

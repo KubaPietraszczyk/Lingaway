@@ -10,6 +10,7 @@ import { M3Button } from "@/components/ui/M3Button";
 import { speakText, stopSpeaking } from "@/lib/speech";
 import {
   compareAnswer,
+  fetchCoursePhrasesWithOfflineFallback,
   normalizeForCompare,
   orderPhrasesForSession,
   recordPhrasePractice,
@@ -161,19 +162,14 @@ export default function SentenceTranslatorPage() {
   );
 
   const fetchCourseData = useCallback(async () => {
-    if (!user?.id || !courseId) return;
+    if (!courseId) return;
 
     setLoading(true);
     setError(null);
 
     try {
-      const response = await fetch(`/api/courses/${courseId}`);
-      if (!response.ok) {
-        throw new Error("Nie udało się pobrać danych kursu");
-      }
-
-      const data = await response.json();
-      const coursePhrases: GamePhrase[] = data.phrases || [];
+      const { phrases: coursePhrases } =
+        await fetchCoursePhrasesWithOfflineFallback(courseId);
       setAllPhrases(coursePhrases);
       startSession(coursePhrases, coursePhrases);
     } catch (err) {
